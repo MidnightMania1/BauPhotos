@@ -25,6 +25,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import de.bauphoto.ui.capture.CaptureScreen
 import de.bauphoto.ui.settings.SettingsScreen
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -68,7 +69,7 @@ private fun App(start: String) {
         }
     }) { pad ->
         NavHost(nav, startDestination = start, modifier = Modifier.padding(pad)) {
-            composable("capture") { Placeholder("Kamera folgt") }
+            composable("capture") { CaptureScreen() }
             composable("queue") { Placeholder("Warteschlange folgt") }
             composable("settings") { SettingsScreen(onRootChosen = { go("capture") }) }
         }

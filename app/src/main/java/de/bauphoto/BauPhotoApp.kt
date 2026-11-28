@@ -7,7 +7,10 @@ import de.bauphoto.data.AppDatabase
 import de.bauphoto.data.Settings
 import de.bauphoto.graph.GraphApi
 import de.bauphoto.graph.OkHttpGraphApi
+import de.bauphoto.location.AddressLookup
+import de.bauphoto.location.LocationProvider
 import de.bauphoto.sync.SiteRepository
+import java.io.File
 import de.bauphoto.sync.Uploader
 import kotlinx.coroutines.flow.first
 import okhttp3.OkHttpClient
@@ -28,6 +31,9 @@ class AppContainer(app: Application) {
     )
     val siteRepo = SiteRepository(graph, db.siteDao(), { settings.rootFolder.first() }, app.cacheDir)
     val uploader = Uploader(graph, db.mediaDao(), db.siteDao(), siteRepo)
+    val location = LocationProvider(app)
+    val address = AddressLookup(app)
+    val mediaDir: File = File(app.filesDir, "media").apply { mkdirs() }
 }
 
 class BauPhotoApp : Application() {
