@@ -3,8 +3,6 @@ package de.bauphoto
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CameraAlt
@@ -26,6 +24,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import de.bauphoto.ui.capture.CaptureScreen
+import de.bauphoto.ui.queue.QueueScreen
 import de.bauphoto.ui.settings.SettingsScreen
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -70,11 +69,9 @@ private fun App(start: String) {
     }) { pad ->
         NavHost(nav, startDestination = start, modifier = Modifier.padding(pad)) {
             composable("capture") { CaptureScreen() }
-            composable("queue") { Placeholder("Warteschlange folgt") }
+            composable("queue") { QueueScreen() }
             composable("settings") { SettingsScreen(onRootChosen = { go("capture") }) }
         }
     }
 }
 
-@Composable
-private fun Placeholder(text: String) = Box(Modifier.fillMaxSize()) { Text(text) }
