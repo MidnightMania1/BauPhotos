@@ -6,6 +6,7 @@ import de.bauphoto.graph.GraphApi
 import de.bauphoto.graph.GraphNotFound
 import de.bauphoto.graph.RootFolderOption
 import de.bauphoto.graph.UploadSessionGone
+import kotlinx.coroutines.delay
 import java.io.File
 import java.io.IOException
 
@@ -26,6 +27,12 @@ class FakeGraphApi : GraphApi {
     var failChunkCall: Int? = null
     var failUploadSmallCall: Int? = null
     var failCreateFolder = false
+    /** Thrown by uploadSmall / createFolder when set (e.g. a permanent error). */
+    var uploadSmallError: Exception? = null
+    var createFolderError: Exception? = null
+    /** Virtual delay in list/create/upload calls so concurrent runs interleave in tests. */
+    var callDelayMs = 0L
+    var listDelayMs = 0L
     private var chunkCalls = 0
     private var smallCalls = 0
 
@@ -48,7 +55,9 @@ class FakeGraphApi : GraphApi {
 
     override suspend fun listChildFolders(driveId: String, itemId: String): List<DriveItemRef> {
         if (itemId !in folders) throw GraphNotFound()
-        return folders.values.filter { it.parentId == itemId }.map { DriveItemRef(driveId, it.id, it.name) }
+        val snapshot = folders.values.filter { it.parentId == itemId }.map { DriveItemRef(driveId, it.id, it.name) }
+        delay(listDelayMs) // snapshot first, then a slow response: lets uploads happen "during" the listing
+        return snapshot
     }
 
     override suspend fun readChildText(driveId: String, folderId: String, name: String): String? =
@@ -56,6 +65,8 @@ class FakeGraphApi : GraphApi {
 
     override suspend fun createFolder(driveId: String, parentId: String, name: String): DriveItemRef {
         createFolderCalls++
+        delay(callDelayMs)
+        createFolderError?.let { throw it }
         if (failCreateFolder) throw IOException("offline")
         if (parentId !in folders) throw GraphNotFound()
         val id = "f${nextId++}"
@@ -66,6 +77,8 @@ class FakeGraphApi : GraphApi {
 
     override suspend fun uploadSmall(driveId: String, parentId: String, name: String, file: File, contentType: String): DriveItemRef {
         smallCalls++
+        delay(callDelayMs)
+        uploadSmallError?.let { throw it }
         if (failUploadSmallCall == smallCalls) throw IOException("offline")
         if (parentId !in folders) throw GraphNotFound()
         val actual = uniqueName(parentId, name)

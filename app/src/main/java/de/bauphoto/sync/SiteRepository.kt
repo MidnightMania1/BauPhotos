@@ -12,6 +12,8 @@ import de.bauphoto.domain.GeoPoint
 import de.bauphoto.domain.SiteCandidate
 import de.bauphoto.domain.sanitizeFolderName
 import de.bauphoto.graph.GraphApi
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.time.Clock
 import java.util.UUID
@@ -23,12 +25,15 @@ class SiteRepository(
     private val tmpDir: File,
     private val clock: Clock = Clock.systemUTC(),
 ) {
+    /** Serializes sync and uploads so a sync can't delete a site that an upload is pushing right now. */
+    val lock = Mutex()
+
     /**
      * Reads every child folder of the root and imports those with a valid `_baustelle.json`.
      * Network errors propagate (and leave the local cache untouched). Returns the number of sites imported.
      */
-    suspend fun sync(): Int {
-        val root = rootFolder() ?: return 0
+    suspend fun sync(): Int = lock.withLock {
+        val root = rootFolder() ?: return@withLock 0
         val imported = mutableListOf<Site>()
         for (folder in graph.listChildFolders(root.driveId, root.itemId)) {
             val text = graph.readChildText(folder.driveId, folder.id, SITE_INFO_FILE) ?: continue
@@ -38,7 +43,7 @@ class SiteRepository(
         }
         imported.forEach { dao.upsert(it) }
         dao.deleteSyncedNotIn(imported.map { it.id })
-        return imported.size
+        imported.size
     }
 
     suspend fun createLocalSite(name: String, center: GeoPoint, radiusM: Int, address: String?, createdBy: String): Site {

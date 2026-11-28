@@ -18,7 +18,9 @@ import de.bauphoto.domain.userTag
 import de.bauphoto.location.AddressSource
 import de.bauphoto.location.Fix
 import de.bauphoto.sync.SiteRepository
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -29,6 +31,7 @@ import java.time.LocalDateTime
 
 const val LOW_ACCURACY_M = 50f
 const val MAX_RADIUS_M = 1000
+const val FRESH_FIX_WINDOW_MS = 5 * 60 * 1000L
 const val NO_GPS_NEW_SITE = "Kein GPS-Standort – neue Baustelle nicht möglich. Bitte später erneut versuchen."
 
 sealed interface CaptureUi {
@@ -72,6 +75,10 @@ class CaptureViewModel(
         )
         decide(item.copy(id = media.insert(item)))
     }
+
+    fun startLocating(): Deferred<Fix?> = viewModelScope.async { locate() }
+
+    fun onCaptured(file: File, type: MediaType, fix: Deferred<Fix?>): Job = viewModelScope.launch { onCaptured(file, type, fix.await()).join() }
 
     /** Re-runs the assignment for an item that is waiting or failed (queue screen). */
     fun onReassign(mediaId: Long): Job = viewModelScope.launch {
@@ -134,9 +141,13 @@ class CaptureViewModel(
         return CaptureUi.NewSite(mediaId, name, DEFAULT_RADIUS_M, nearby)
     }
 
-    /** Location of the capture, or a fresh fix (stored on the item) when the capture had none. */
+    /**
+     * Location of the capture, or a fresh fix (stored on the item) when the capture had none -
+     * but only shortly after capturing; later the phone is likely somewhere else (e.g. the office).
+     */
     private suspend fun pointFor(item: MediaItem): GeoPoint? {
         item.point()?.let { return it }
+        if (clock.millis() - item.capturedAt > FRESH_FIX_WINDOW_MS) return null
         val fix = locate() ?: return null
         media.update(item.copy(lat = fix.point.lat, lon = fix.point.lon, accuracyM = fix.accuracyM))
         return fix.point

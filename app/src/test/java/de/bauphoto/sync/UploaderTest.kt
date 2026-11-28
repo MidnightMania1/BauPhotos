@@ -11,6 +11,10 @@ import de.bauphoto.data.testSite
 import de.bauphoto.domain.CHUNK_SIZE
 import de.bauphoto.domain.GeoPoint
 import de.bauphoto.testutil.FakeGraphApi
+import de.bauphoto.graph.GraphPermanentError
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
@@ -159,6 +163,83 @@ class UploaderTest {
         val m = db.mediaDao().byId(id)!!
         assertEquals(MediaStatus.FAILED, m.status)
         assertEquals("Baustellen-Ordner nicht gefunden", m.error)
+    }
+
+    @Test fun concurrentRuns_createOneFolder_uploadOnce() = runTest {
+        graph.callDelayMs = 100
+        val s = repo.createLocalSite("Neu", GeoPoint(48.0, 11.0), 150, null, "florian")
+        media(file(10), siteId = s.id)
+        val a = async { uploader.runOnce(allowVideos = false) }
+        val b = async { uploader.runOnce(allowVideos = true, videosOnly = true) }
+        a.await(); b.await()
+        assertEquals(1, graph.createFolderCalls)
+        val folderId = db.siteDao().byId(s.id)!!.folderItemId!!
+        assertEquals(
+            listOf("_baustelle.json", "2026-11-28_14-03-22_florian.jpg"),
+            graph.files.keys.filter { it.first == folderId }.map { it.second },
+        )
+    }
+
+    @Test fun videosOnly_skipsPhotos() = runTest {
+        site()
+        val photo = media(file(10, "p.jpg"))
+        val video = media(file(10, "v.mp4"), MediaType.VIDEO)
+        assertTrue(uploader.runOnce(allowVideos = true, videosOnly = true))
+        assertEquals(MediaStatus.QUEUED, status(photo))
+        assertEquals(MediaStatus.DONE, status(video))
+    }
+
+    // Real time on purpose: the virtual test clock would skip the delay while Room works on its own threads.
+    @Test fun syncDuringPush_keepsPushedSite() = runBlocking(Dispatchers.Default) {
+        graph.listDelayMs = 1_000
+        val s = repo.createLocalSite("Neu", GeoPoint(48.0, 11.0), 150, null, "florian")
+        media(file(10), siteId = s.id)
+        val sync = async { repo.sync() }
+        kotlinx.coroutines.delay(200) // sync has taken its (empty) folder snapshot and is now "waiting for the server"
+        val up = async { uploader.runOnce(allowVideos = true) }
+        sync.await(); up.await()
+        assertNotNull("pushed site must survive a concurrent sync", db.siteDao().byId(s.id))
+    }
+
+    @Test fun largeFile_serverNeverConfirms_notMarkedDone() = runTest {
+        site()
+        val f = file(2 * CHUNK_SIZE)
+        val url = graph.createUploadSession("d", "fs", "2026-11-28_14-03-22_florian.mp4")
+        graph.sessions[url]!!.received = 2 * CHUNK_SIZE // server reports everything received but never confirmed
+        val id = media(f, MediaType.VIDEO, uploadUrl = url)
+        assertFalse(uploader.runOnce(allowVideos = true))
+        assertTrue(status(id) != MediaStatus.DONE)
+        assertTrue(f.exists())
+    }
+
+    @Test fun permanentError_marksFailedWithMessage_noRetry() = runTest {
+        site()
+        graph.uploadSmallError = GraphPermanentError("Keine Schreibrechte für den Baustellen-Ordner")
+        val id = media(file(10))
+        assertTrue(uploader.runOnce(allowVideos = true))
+        val m = db.mediaDao().byId(id)!!
+        assertEquals(MediaStatus.FAILED, m.status)
+        assertEquals("Keine Schreibrechte für den Baustellen-Ordner", m.error)
+    }
+
+    @Test fun transientError_staysQueued_withMessage() = runTest {
+        site()
+        graph.uploadSmallError = java.io.IOException("timeout")
+        val id = media(file(10))
+        assertFalse(uploader.runOnce(allowVideos = true))
+        val m = db.mediaDao().byId(id)!!
+        assertEquals(MediaStatus.QUEUED, m.status)
+        assertEquals("timeout", m.error)
+    }
+
+    @Test fun pendingSitePermanentError_marksMediaFailed() = runTest {
+        val s = repo.createLocalSite("Neu", GeoPoint(48.0, 11.0), 150, null, "florian")
+        val id = media(file(10), siteId = s.id)
+        graph.createFolderError = GraphPermanentError("Bitte in den Einstellungen neu anmelden")
+        uploader.runOnce(allowVideos = true)
+        val m = db.mediaDao().byId(id)!!
+        assertEquals(MediaStatus.FAILED, m.status)
+        assertEquals("Bitte in den Einstellungen neu anmelden", m.error)
     }
 
     @Test fun missingLocalFile_marksFailed() = runTest {

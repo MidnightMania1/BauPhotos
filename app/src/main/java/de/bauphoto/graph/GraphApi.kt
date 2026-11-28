@@ -18,6 +18,9 @@ sealed interface ChunkResult {
 /** The target folder (or parent) does not exist (HTTP 404). */
 class GraphNotFound : Exception("Ordner nicht gefunden")
 
+/** Will not succeed by retrying (no permission, signed out, bad request); shown to the user. */
+class GraphPermanentError(message: String) : Exception(message)
+
 /** The upload session expired or was cancelled server-side; start a new one. */
 class UploadSessionGone : Exception("Upload-Session abgelaufen")
 

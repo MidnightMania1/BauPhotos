@@ -25,11 +25,15 @@ class SiteSyncWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
 class UploadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
     override suspend fun doWork(): Result {
         val allowVideos = inputData.getBoolean(KEY_ALLOW_VIDEOS, true)
-        val done = applicationContext.container.uploader.runOnce(allowVideos)
+        val videosOnly = inputData.getBoolean(KEY_VIDEOS_ONLY, false)
+        val done = applicationContext.container.uploader.runOnce(allowVideos, videosOnly)
         return if (done) Result.success() else Result.retry()
     }
 
-    companion object { const val KEY_ALLOW_VIDEOS = "allowVideos" }
+    companion object {
+        const val KEY_ALLOW_VIDEOS = "allowVideos"
+        const val KEY_VIDEOS_ONLY = "videosOnly"
+    }
 }
 
 object Work {
@@ -39,10 +43,10 @@ object Work {
 
     private fun constraints(type: NetworkType) = Constraints.Builder().setRequiredNetworkType(type).build()
 
-    private fun upload(ctx: Context, name: String, network: NetworkType, allowVideos: Boolean) {
+    private fun upload(ctx: Context, name: String, network: NetworkType, allowVideos: Boolean, videosOnly: Boolean = false) {
         val req = OneTimeWorkRequestBuilder<UploadWorker>()
             .setConstraints(constraints(network))
-            .setInputData(workDataOf(UploadWorker.KEY_ALLOW_VIDEOS to allowVideos))
+            .setInputData(workDataOf(UploadWorker.KEY_ALLOW_VIDEOS to allowVideos, UploadWorker.KEY_VIDEOS_ONLY to videosOnly))
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
             .build()
         // APPEND_OR_REPLACE: a capture during a running upload still gets its own follow-up run.
@@ -53,7 +57,7 @@ object Work {
     fun enqueueUpload(ctx: Context, wifiOnlyVideos: Boolean) {
         if (wifiOnlyVideos) {
             upload(ctx, UPLOAD, NetworkType.CONNECTED, allowVideos = false)
-            upload(ctx, UPLOAD_VIDEOS, NetworkType.UNMETERED, allowVideos = true)
+            upload(ctx, UPLOAD_VIDEOS, NetworkType.UNMETERED, allowVideos = true, videosOnly = true)
         } else {
             upload(ctx, UPLOAD, NetworkType.CONNECTED, allowVideos = true)
         }

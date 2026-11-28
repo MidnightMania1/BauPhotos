@@ -162,6 +162,34 @@ class CaptureViewModelTest {
         assertEquals(CaptureUi.Assigned("Site s", lowAccuracy = true), vm.ui.value)
     }
 
+    @Test fun startLocating_thenCaptured_assignsInViewModelScope() = runTest {
+        db.siteDao().upsert(testSite("s", lat = here.lat, lon = here.lon))
+        freshFix = Fix(here, 5f)
+        vm.onCaptured(photo(), MediaType.PHOTO, vm.startLocating()).join()
+        assertEquals(CaptureUi.Assigned("Site s", lowAccuracy = false), vm.ui.value)
+    }
+
+    @Test fun reassignLater_doesNotUseCurrentPosition() = runTest {
+        val clock = MutableClock(Instant.parse("2026-11-28T12:00:00Z"))
+        val vm2 = CaptureViewModel(
+            repo = repo, media = db.mediaDao(), address = { null }, locate = { freshFix },
+            userName = { "Florian" }, enqueueUpload = {}, clock = clock,
+        )
+        vm2.onCaptured(photo(), MediaType.PHOTO, null).join()
+        val id = (vm2.ui.value as CaptureUi.ChooseSite).mediaId
+        clock.instant = clock.instant.plusSeconds(10 * 60) // back at the office later
+        freshFix = Fix(GeoPoint(52.0, 13.0), 5f)
+        vm2.onNewSiteRequested(id).join()
+        assertEquals(NO_GPS_NEW_SITE, (vm2.ui.value as CaptureUi.ChooseSite).error)
+        assertNull(db.mediaDao().byId(id)!!.lat)
+    }
+
+    class MutableClock(var instant: Instant, private val zone: ZoneId = ZoneId.of("Europe/Berlin")) : Clock() {
+        override fun getZone() = zone
+        override fun withZone(z: ZoneId) = MutableClock(instant, z)
+        override fun instant() = instant
+    }
+
     @Test fun dismiss_leavesWaiting() = runTest {
         vm.onCaptured(photo(), MediaType.PHOTO, Fix(here, 5f)).join()
         vm.onDismiss()

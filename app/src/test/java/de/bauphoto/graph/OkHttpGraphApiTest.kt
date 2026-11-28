@@ -93,6 +93,18 @@ class OkHttpGraphApiTest {
         api.createFolder("d", "p", "x")
     }
 
+    @Test fun forbidden_isPermanentError() = runTest {
+        server.enqueue(MockResponse().setResponseCode(403))
+        val e = runCatching { api.createFolder("d", "p", "x") }.exceptionOrNull()
+        assertTrue(e.toString(), e is GraphPermanentError)
+    }
+
+    @Test fun unauthorized_isPermanentError() = runTest {
+        server.enqueue(MockResponse().setResponseCode(401))
+        val e = runCatching { api.listChildFolders("d", "p") }.exceptionOrNull()
+        assertTrue(e.toString(), e is GraphPermanentError)
+    }
+
     @Test fun uploadSmall_putsContent_withAuth() = runTest {
         val f = File.createTempFile("img", ".jpg").apply { writeBytes(byteArrayOf(1, 2, 3)) }
         server.enqueue(json("""{"id":"i1","name":"name.jpg","parentReference":{"driveId":"d"}}""", 201))

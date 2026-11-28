@@ -10,6 +10,9 @@ class StatusTextTest {
         "Wartet auf Baustelle – antippen zum Zuordnen", statusText(testMedia(null, MediaStatus.WAITING_FOR_SITE), 100),
     )
     @Test fun queued() = assertEquals("In Warteschlange", statusText(testMedia("s", MediaStatus.QUEUED), 100))
+    @Test fun queuedWithLastError() = assertEquals(
+        "In Warteschlange – letzter Versuch: timeout", statusText(testMedia("s", MediaStatus.QUEUED).copy(error = "timeout"), 100),
+    )
     @Test fun queuedWithProgress() = assertEquals(
         "In Warteschlange (45 %)", statusText(testMedia("s", MediaStatus.QUEUED).copy(uploadedBytes = 45), 100),
     )

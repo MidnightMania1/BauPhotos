@@ -11,7 +11,9 @@ import com.microsoft.identity.client.ISingleAccountPublicClientApplication
 import com.microsoft.identity.client.PublicClientApplication
 import com.microsoft.identity.client.SignInParameters
 import com.microsoft.identity.client.exception.MsalException
+import com.microsoft.identity.client.exception.MsalUiRequiredException
 import de.bauphoto.R
+import de.bauphoto.graph.GraphPermanentError
 import de.bauphoto.graph.TokenProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,9 +22,10 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.io.IOException
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
+
+private const val RELOGIN = "Bitte in den Einstellungen neu anmelden"
 
 data class SignedInAccount(val username: String, val displayName: String)
 
@@ -93,9 +96,13 @@ class AuthManager(private val context: Context) : TokenProvider {
 
     override suspend fun accessToken(): String = withContext(Dispatchers.IO) {
         val a = app()
-        val acct = a.currentAccount.currentAccount ?: throw IOException("Nicht angemeldet")
-        a.acquireTokenSilent(
-            AcquireTokenSilentParameters.Builder().forAccount(acct).fromAuthority(acct.authority).withScopes(scopes).build(),
-        ).accessToken
+        val acct = a.currentAccount.currentAccount ?: throw GraphPermanentError(RELOGIN)
+        try {
+            a.acquireTokenSilent(
+                AcquireTokenSilentParameters.Builder().forAccount(acct).fromAuthority(acct.authority).withScopes(scopes).build(),
+            ).accessToken
+        } catch (_: MsalUiRequiredException) {
+            throw GraphPermanentError(RELOGIN)
+        }
     }
 }

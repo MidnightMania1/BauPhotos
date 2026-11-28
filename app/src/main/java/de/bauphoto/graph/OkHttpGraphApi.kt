@@ -51,6 +51,9 @@ class OkHttpGraphApi(
 
     private fun Response.requireOk(): Response {
         if (code == 404) throw GraphNotFound()
+        if (code == 401) throw GraphPermanentError("Bitte in den Einstellungen neu anmelden")
+        if (code == 403) throw GraphPermanentError("Keine Schreibrechte für den Baustellen-Ordner")
+        if (code == 400) throw GraphPermanentError("OneDrive hat die Anfrage abgelehnt (z.B. ungültiger Name)")
         if (!isSuccessful) throw IOException("Graph HTTP $code")
         return this
     }

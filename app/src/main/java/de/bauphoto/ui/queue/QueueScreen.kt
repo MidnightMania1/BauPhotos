@@ -50,7 +50,8 @@ fun statusText(m: MediaItem, fileSize: Long): String {
     val pct = if (fileSize > 0 && m.uploadedBytes > 0) (m.uploadedBytes * 100 / fileSize).toInt() else null
     return when (m.status) {
         MediaStatus.WAITING_FOR_SITE -> "Wartet auf Baustelle$TAP_TO_ASSIGN"
-        MediaStatus.QUEUED -> if (pct != null) "In Warteschlange ($pct %)" else "In Warteschlange"
+        MediaStatus.QUEUED -> (if (pct != null) "In Warteschlange ($pct %)" else "In Warteschlange") +
+            (m.error?.let { " – letzter Versuch: $it" } ?: "")
         MediaStatus.UPLOADING -> if (pct != null) "Wird hochgeladen $pct %" else "Wird hochgeladen"
         MediaStatus.FAILED -> "Fehler: ${m.error ?: "unbekannt"}$TAP_TO_ASSIGN"
         MediaStatus.DONE -> "Hochgeladen"

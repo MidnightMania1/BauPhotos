@@ -11,9 +11,12 @@ import de.bauphoto.domain.uploadChunks
 import de.bauphoto.graph.ChunkResult
 import de.bauphoto.graph.GraphApi
 import de.bauphoto.graph.GraphNotFound
+import de.bauphoto.graph.GraphPermanentError
 import de.bauphoto.graph.UploadSessionGone
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.withLock
 import java.io.File
+import java.io.IOException
 
 class Uploader(
     private val graph: GraphApi,
@@ -21,21 +24,29 @@ class Uploader(
     private val sites: SiteDao,
     private val repo: SiteRepository,
 ) {
-    private class Retry : Exception()
-
     /**
      * Pushes offline-created sites, then uploads every queued item.
-     * Returns true when nothing is left that needs a retry (skipped videos don't count).
+     * Returns true when nothing is left that needs a retry (skipped items and permanent failures don't count).
+     * Runs are serialized with site sync via [SiteRepository.lock] (photo and video workers may start together).
      */
-    suspend fun runOnce(allowVideos: Boolean): Boolean {
+    suspend fun runOnce(allowVideos: Boolean, videosOnly: Boolean = false): Boolean = repo.lock.withLock {
         var allDone = true
-        try { repo.pushPending() } catch (e: CancellationException) { throw e } catch (_: Exception) { allDone = false }
+        var pushError: Exception? = null
+        try { repo.pushPending() } catch (e: CancellationException) { throw e } catch (e: Exception) { pushError = e }
 
         for (item in media.uploadable()) {
             if (item.type == MediaType.VIDEO && !allowVideos) continue
+            if (item.type == MediaType.PHOTO && videosOnly) continue
             val site = item.siteId?.let { sites.byId(it) }
             if (site == null) { fail(item, "Baustelle nicht mehr vorhanden"); continue }
-            if (site.pendingCreate || site.folderItemId == null || site.driveId == null) { allDone = false; continue }
+            if (site.pendingCreate || site.folderItemId == null || site.driveId == null) {
+                when (val e = pushError) {
+                    is GraphPermanentError -> fail(item, reason(e))
+                    null -> allDone = false
+                    else -> { media.update(item.copy(error = reason(e))); allDone = false }
+                }
+                continue
+            }
             val file = File(item.localPath)
             if (!file.exists()) { fail(item, "Datei fehlt auf dem Gerät"); continue }
 
@@ -52,13 +63,15 @@ class Uploader(
                 media.update(media.byId(item.id)!!.copy(status = MediaStatus.QUEUED)); throw e
             } catch (_: GraphNotFound) {
                 fail(media.byId(item.id)!!, "Baustellen-Ordner nicht gefunden")
-            } catch (_: Exception) {
-                // Network, auth or server error: keep the progress, try again later.
-                media.update(media.byId(item.id)!!.copy(status = MediaStatus.QUEUED))
+            } catch (e: GraphPermanentError) {
+                fail(media.byId(item.id)!!, reason(e))
+            } catch (e: Exception) {
+                // Network or server error: keep the progress, show why, try again later.
+                media.update(media.byId(item.id)!!.copy(status = MediaStatus.QUEUED, error = reason(e)))
                 allDone = false
             }
         }
-        return allDone
+        allDone
     }
 
     private suspend fun uploadLarge(item: MediaItem, site: Site, file: File): MediaItem {
@@ -82,8 +95,12 @@ class Uploader(
                 is ChunkResult.Done -> return current
             }
         }
-        return current
+        // Never mark DONE (and delete the file) without the server's confirmation; start over next time.
+        media.update(current.copy(uploadUrl = null, uploadedBytes = 0))
+        throw IOException("Upload vom Server nicht bestätigt")
     }
+
+    private fun reason(e: Exception) = e.message ?: e.javaClass.simpleName
 
     private suspend fun fail(item: MediaItem, reason: String) =
         media.update(item.copy(status = MediaStatus.FAILED, error = reason))

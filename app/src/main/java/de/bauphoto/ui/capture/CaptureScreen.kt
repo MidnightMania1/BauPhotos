@@ -143,8 +143,9 @@ fun CaptureScreen() {
     val executor = remember { ContextCompat.getMainExecutor(ctx) }
 
     fun newFile(ext: String) = File(c.mediaDir, "${System.currentTimeMillis()}.$ext")
-    // Start locating immediately when the shutter is pressed, so the fix matches the capture spot.
-    fun startFix(): Deferred<Fix?> = scope.async { c.location.currentFix() }
+    // Locate as soon as the shutter is pressed (fix matches the capture spot). Runs in the ViewModel scope so a
+    // tab switch or rotation while CameraX is still writing can't drop the capture.
+    fun startFix(): Deferred<Fix?> = vm.startLocating()
 
     fun takePhoto() {
         val file = newFile("jpg")
@@ -153,7 +154,7 @@ fun CaptureScreen() {
             ImageCapture.OutputFileOptions.Builder(file).build(), executor,
             object : ImageCapture.OnImageSavedCallback {
                 override fun onImageSaved(output: ImageCapture.OutputFileResults) {
-                    scope.launch { vm.onCaptured(file, MediaType.PHOTO, fix.await()) }
+                    vm.onCaptured(file, MediaType.PHOTO, fix)
                 }
                 override fun onError(e: ImageCaptureException) { message = "Foto fehlgeschlagen: ${e.message}" }
             },
@@ -171,7 +172,7 @@ fun CaptureScreen() {
                 if (event.hasError() && !file.exists()) {
                     message = "Video fehlgeschlagen"
                 } else {
-                    scope.launch { vm.onCaptured(file, MediaType.VIDEO, fix.await()) }
+                    vm.onCaptured(file, MediaType.VIDEO, fix)
                 }
             }
         }
