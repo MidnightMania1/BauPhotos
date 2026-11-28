@@ -7,6 +7,9 @@ import de.bauphoto.data.AppDatabase
 import de.bauphoto.data.Settings
 import de.bauphoto.graph.GraphApi
 import de.bauphoto.graph.OkHttpGraphApi
+import de.bauphoto.sync.SiteRepository
+import de.bauphoto.sync.Uploader
+import kotlinx.coroutines.flow.first
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
 
@@ -23,6 +26,8 @@ class AppContainer(app: Application) {
             .writeTimeout(120, TimeUnit.SECONDS)
             .build(),
     )
+    val siteRepo = SiteRepository(graph, db.siteDao(), { settings.rootFolder.first() }, app.cacheDir)
+    val uploader = Uploader(graph, db.mediaDao(), db.siteDao(), siteRepo)
 }
 
 class BauPhotoApp : Application() {
