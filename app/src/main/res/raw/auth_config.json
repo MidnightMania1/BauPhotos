@@ -1,0 +1,17 @@
+{
+  "client_id": "DEINE_CLIENT_ID",
+  "authorization_user_agent": "DEFAULT",
+  "redirect_uri": "msauth://de.bauphoto/SIGNATURE_HASH_URL_ENCODED",
+  "account_mode": "SINGLE",
+  "broker_redirect_uri_registered": false,
+  "authorities": [
+    {
+      "type": "AAD",
+      "audience": {
+        "type": "PersonalMicrosoftAccount",
+        "tenant_id": "consumers"
+      },
+      "default": true
+    }
+  ]
+}
