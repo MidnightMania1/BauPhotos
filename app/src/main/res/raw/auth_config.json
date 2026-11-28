@@ -1,7 +1,7 @@
 {
-  "client_id": "DEINE_CLIENT_ID",
+  "client_id": "2acf1536-00cc-41f8-99e5-de65c5b0702f",
   "authorization_user_agent": "DEFAULT",
-  "redirect_uri": "msauth://de.bauphoto/SIGNATURE_HASH_URL_ENCODED",
+  "redirect_uri": "msauth://de.bauphoto/mk9A%2BSXygmivIhzDF5RsNtvTiTQ%3D",
   "account_mode": "SINGLE",
   "broker_redirect_uri_registered": false,
   "authorities": [

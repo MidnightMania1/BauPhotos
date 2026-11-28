@@ -35,7 +35,7 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data
                     android:host="de.bauphoto"
-                    android:path="/SIGNATURE_HASH_HERE"
+                    android:path="/mk9A+SXygmivIhzDF5RsNtvTiTQ="
                     android:scheme="msauth" />
             </intent-filter>
         </activity>
