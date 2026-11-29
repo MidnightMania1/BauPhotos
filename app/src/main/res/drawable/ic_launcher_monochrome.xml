@@ -11,8 +11,15 @@
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
         android:pathData="M32,42V32H42 M66,32H76V42 M32,66V76H42 M66,76H76V66" />
-    <!-- tower crane: jib, mast with tip, counterweight, cable with hook block, base -->
-    <path android:fillColor="#FFFFFF" android:pathData="M38,42h32v3h-32z M49,45h3v23h-3z M49,42L50.5,37L52,42z M63,55h4v3h-4z M44,67h13v3h-13z" />
-    <path android:fillColor="#FFFFFF" android:pathData="M39,45h5v5h-5z" />
-    <path android:strokeColor="#FFFFFF" android:strokeWidth="1.6" android:pathData="M65,45V55" />
+    <!-- civil engineering: ground line with trench, sewer pipe in cross-section at the bottom -->
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2.6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M35,46H44L47,68H61L64,46H73" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M48,59a6,6 0 1,0 12,0a6,6 0 1,0 -12,0z M51,59a3,3 0 1,0 6,0a3,3 0 1,0 -6,0z" />
 </vector>
