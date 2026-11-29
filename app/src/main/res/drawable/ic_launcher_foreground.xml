@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Camera viewfinder corners (photo) framing a hard hat (construction site). Kept inside the 66dp safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- viewfinder corners -->
+    <path
+        android:strokeColor="#8FC3FF"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M32,42V32H42 M66,32H76V42 M32,66V76H42 M66,76H76V66" />
+    <!-- hard hat: dome -->
+    <path android:fillColor="#FFC857" android:pathData="M40,60A14,14 0,0 1,68,60Z" />
+    <!-- hard hat: ridge -->
+    <path android:fillColor="#E0A63A" android:pathData="M52.5,46.6h3v13.4h-3z" />
+    <!-- hard hat: brim -->
+    <path android:fillColor="#FFC857" android:pathData="M36,60H72V63.5Q72,65 70.5,65H37.5Q36,65 36,63.5Z" />
+</vector>
