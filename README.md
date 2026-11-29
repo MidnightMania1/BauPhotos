@@ -1,92 +1,106 @@
-# BauPhoto
+<p align="center">
+  <img src="docs/images/logo.png" alt="BauPhoto Logo" width="128">
+</p>
 
-Android-App für Baustellen-Fotos und -Videos. Jede Aufnahme wird per GPS automatisch dem Ordner der
-nächstgelegenen Baustelle in einem gemeinsamen OneDrive-Ordner zugeordnet:
+<h1 align="center">BauPhoto</h1>
 
-- **eine Baustelle in Reichweite** → automatisch dort ablegen
-- **keine** → neuen Ordner anlegen (Name = Adresse, vorher änderbar)
-- **mehrere** → die App fragt nach
+<p align="center">Fotos und Videos von der Baustelle – automatisch im richtigen OneDrive-Ordner.</p>
 
-Ohne Netz wird alles lokal gespeichert und später hochgeladen.
+---
 
-## Wie die Ablage aussieht
+## Was die App macht
+
+- **Automatisch sortiert:** Du machst ein Foto oder Video – die App erkennt per GPS, auf welcher Baustelle du stehst,
+  und legt die Aufnahme in deren Ordner im gemeinsamen OneDrive ab.
+- **Neue Baustelle:** Ist in der Nähe noch keine Baustelle bekannt, schlägt die App einen neuen Ordner vor –
+  benannt nach der Adresse. Den Namen kannst du vorher ändern.
+- **Nachfrage bei Unklarheit:** Liegen mehrere Baustellen nah beieinander, fragt die App, welche gemeint ist.
+- **Auch ohne Netz:** Aufnahmen werden auf dem Handy gesammelt und hochgeladen, sobald wieder Internet da ist.
+- **Eigener Text im Dateinamen (optional):** z.B. „Bewehrung Decke OG“.
+
+## Was du brauchst
+
+- Ein Android-Handy (ab Android 8)
+- Ein **Microsoft-Konto** (z.B. eine Outlook- oder Hotmail-Adresse – kostenlos)
+- Eine **Einladung zum gemeinsamen Baustellen-Ordner** in OneDrive (bekommst du von deinem Ansprechpartner)
+
+## Installieren
+
+1. Öffne auf dem Handy den Download-Link zur App (`BauPhoto-1.0.apk`), den du von deinem Ansprechpartner bekommst.
+2. Android fragt, ob die App aus dieser Quelle installiert werden darf → **Zulassen** (einmalig für den Browser bzw. die Datei-App).
+3. **Installieren** antippen.
+
+## Erster Start
+
+1. **Berechtigungen erlauben:** Kamera, Mikrofon (Ton bei Videos) und Standort.
+   Beim Standort unbedingt **„Genau“** wählen – mit „Ungefähr“ kann die App Baustellen nicht sicher unterscheiden.
+2. Unter **Einstellungen** → **Mit Microsoft anmelden** und den Zugriff auf deine Dateien bestätigen.
+3. **Deinen Namen prüfen** – er erscheint als Kürzel im Dateinamen.
+4. Den **Baustellen-Hauptordner** in der Liste antippen. Fertig – die App wechselt zur Kamera.
+
+> **Ordner fehlt in der Liste?** Öffne OneDrive im Browser → **Geteilt** → beim Baustellen-Ordner
+> **„Zu ‚Meine Dateien‘ hinzufügen“**. Danach in der App **Ordnerliste aktualisieren**.
+
+## Im Alltag
+
+**Aufnahme** – oben zwischen *Foto* und *Video* wählen, dann auf den Auslöser tippen (bei Video nochmal zum Stoppen).
+Danach erscheint kurz, in welchem Ordner die Aufnahme gelandet ist.
+
+Je nach Situation fragt die App nach:
+
+| Dialog | Bedeutung |
+|---|---|
+| **Neue Baustelle anlegen** | Hier ist noch keine Baustelle bekannt. Name prüfen, Radius einstellen, *Anlegen*. |
+| **Welche Baustelle?** | Mehrere Baustellen sind in der Nähe – die richtige antippen. |
+| **Kein GPS – Baustelle wählen** | Der Standort war nicht verfügbar – Baustelle aus der Liste wählen. |
+| **Text zum Dateinamen** | Nur wenn in den Einstellungen eingeschaltet. Leer lassen oder *Ohne Text* geht auch. |
+
+*Später* schließt einen Dialog – die Aufnahme bleibt gespeichert und kann in der Warteschlange zugeordnet werden.
+
+**Warteschlange** – zeigt alles, was noch nicht hochgeladen ist. Einträge mit *Wartet auf Baustelle* oder *Fehler*
+antippen, um sie (neu) zuzuordnen. **Jetzt hochladen** startet den Upload sofort.
+
+**Einstellungen**
+- *Videos nur über WLAN hochladen* – spart mobiles Datenvolumen; Fotos gehen trotzdem sofort raus.
+- *Nach jeder Aufnahme Text für den Dateinamen abfragen* – für eine kurze Beschreibung im Dateinamen.
+
+## So sieht die Ablage aus
 
 ```
-<Gemeinsamer Hauptordner>/
+Baustellen/
   Hauptstr 12, München/
-    _baustelle.json        ← Standort + Radius dieser Baustelle (nicht löschen)
-    2026-11-28_14-03-22_florian.jpg
-    2026-11-28_14-05-10_florian.mp4
+    _baustelle.json                         ← Standort der Baustelle – bitte nicht löschen
+    2026-11-28_14-03_florian.jpg
+    2026-11-28_14-05_florian_Bewehrung Decke OG.jpg
+    2026-11-28_14-07_florian.mp4
 ```
 
-Ordner dürfen in OneDrive umbenannt werden. Den Radius einer Baustelle kannst du ändern, indem du
-`radiusM` in ihrer `_baustelle.json` anpasst. Ordner ohne `_baustelle.json` ignoriert die App.
+- Dateiname: `Datum_Uhrzeit_Name` und optional dein Text.
+- Baustellen-Ordner dürfen in OneDrive umbenannt werden.
+- Ordner **ohne** `_baustelle.json` ignoriert die App.
 
-## Einmalige Einrichtung
+## Häufige Fragen
 
-### 1. App bei Microsoft registrieren (Azure-Portal)
+**Ein Foto ist im falschen Ordner gelandet.**
+Einfach in OneDrive in den richtigen Ordner verschieben. Passiert es öfter, war der GPS-Empfang schlecht
+(z.B. im Gebäude) – kurz draußen warten, bis der Standort genau ist.
 
-1. <https://portal.azure.com> → **App-Registrierungen** → **Neue Registrierung**
-2. Name: `BauPhoto`. Unterstützte Kontotypen: **Nur persönliche Microsoft-Konten**.
-3. Nach dem Anlegen die **Anwendungs-ID (Client-ID)** kopieren.
-4. **Authentifizierung** → **Plattform hinzufügen** → **Android**
-   - Paketname: `de.bauphoto`
-   - Signaturhash: wird so erzeugt (Debug-Schlüssel, Passwort `android`):
-     ```
-     keytool -exportcert -alias androiddebugkey -keystore %USERPROFILE%\.android\debug.keystore | openssl sha1 -binary | openssl base64
-     ```
-   - Das Portal zeigt danach eine **Umleitungs-URI** `msauth://de.bauphoto/<hash>` an.
-   - Für die Release-Version eine **zweite** Android-Plattform mit dem Hash des Release-Schlüssels anlegen
-     (siehe „Release-APK für das Team“).
-5. **API-Berechtigungen** → **Berechtigung hinzufügen** → Microsoft Graph → Delegiert → `Files.ReadWrite.All`.
-   (`User.Read` wird nicht gebraucht und kann entfernt werden.) **Kein Client-Secret anlegen** – die App braucht keins.
+**In der Warteschlange steht „Bitte in den Einstellungen neu anmelden“.**
+Einstellungen → Abmelden → wieder anmelden. Danach *Jetzt hochladen*.
 
-### 2. Werte in die App eintragen
+**In der Warteschlange steht „Keine Schreibrechte“.**
+Du hast nur Leserechte auf den Baustellen-Ordner. Bitte deinen Ansprechpartner, dich mit **Bearbeiten erlauben** einzuladen.
 
-Pro Build-Typ gibt es eine eigene Konfiguration, weil Debug- und Release-Version mit verschiedenen Schlüsseln signiert sind:
+**Die Uploads hängen.**
+Prüfe die Internetverbindung. Ist *Videos nur über WLAN* an, warten Videos auf ein WLAN.
 
-- `app/src/debug/res/raw/auth_config.json` und `app/src/release/res/raw/auth_config.json`
-  - `client_id` → deine Client-ID
-  - `redirect_uri` → die Umleitungs-URI aus dem Portal (**URL-kodiert**, also `+` → `%2B`, `/` → `%2F`, `=` → `%3D`)
-- `app/build.gradle.kts` → `manifestPlaceholders["msalRedirectPath"]` je Build-Typ: `"/<hash>"`
-  (**nicht** kodiert, genau wie `keytool` ihn ausgibt).
+**Was passiert beim Deinstallieren?**
+Noch nicht hochgeladene Aufnahmen gehen verloren. Vorher die Warteschlange leeren (*Jetzt hochladen*).
 
-### 3. Gemeinsamen Ordner anlegen und teilen
+## Datenschutz
 
-1. Eine Person legt im eigenen OneDrive einen Ordner an, z.B. `Baustellen`.
-2. Freigeben → Personen einladen → **Bearbeiten erlauben**.
-3. Kollegen öffnen die Einladung. Empfohlen: in OneDrive (Web) bei „Geteilt“ den Ordner
-   **„Zu ‚Meine Dateien‘ hinzufügen“** – dann erscheint er in der App sicher in der Ordnerliste.
+Welche Daten die App verarbeitet: [PRIVACY.md](PRIVACY.md)
 
-### 4. In der App
+---
 
-**Einstellungen** → *Mit Microsoft anmelden* → Name prüfen → Hauptordner antippen. Fertig.
-
-## Bauen
-
-Voraussetzungen: Android Studio (bringt das nötige JDK mit), Android SDK 37.
-
-```bash
-export JAVA_HOME="/c/Program Files/Android/Android Studio/jbr"
-./gradlew assembleDebug        # APK
-./gradlew testDebugUnitTest    # Unit-Tests
-```
-
-Weil das Projekt in OneDrive liegt, landen Build-Ausgaben unter `%LOCALAPPDATA%\BauPhotoBuild\`
-(OneDrive sperrt sonst Dateien im `build`-Ordner). Die APK liegt dort unter
-`app\outputs\apk\debug\app-debug.apk`.
-
-## Release-APK für das Team
-
-Die Release-Version ist mit einem eigenen Schlüssel signiert und mit R8 verkleinert.
-
-- Schlüssel: `release.jks`, Passwörter in `keystore.properties` – beide **nicht in Git**.
-  **Sicher aufbewahren** (z.B. Passwort-Manager + Kopie auf USB-Stick). Ohne diesen Schlüssel kann keine
-  Update-Version mehr gebaut werden, die sich über die installierte App installieren lässt.
-- Hash des Release-Schlüssels (für Azure, zweite Android-Plattform): `ogqzPXzFe5otD5QpWe6CtioKCag=`
-- Bauen: `./gradlew assembleRelease` → `%LOCALAPPDATA%\BauPhotoBuild\app\outputs\apk\release\app-release.apk`
-- Verteilen: APK per Link oder USB weitergeben; auf dem Handy „Installation aus unbekannten Quellen“ für die
-  Datei-App erlauben. Für Updates `versionCode` in `app/build.gradle.kts` erhöhen.
-- Teammitglieder brauchen **kein Azure-Konto** – nur ein Microsoft-Konto und Zugriff auf den geteilten Ordner.
-
-Datenschutzhinweise fürs Team: [PRIVACY.md](PRIVACY.md)
+<sub>Für Entwickler und Betreuer: [docs/ENTWICKLUNG.md](docs/ENTWICKLUNG.md)</sub>
