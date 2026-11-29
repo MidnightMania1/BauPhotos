@@ -67,6 +67,16 @@ class OkHttpGraphApiTest {
         assertEquals(1, api.listRootCandidates().size)
     }
 
+    @Test fun readChildText_tooLarge_returnsNull() = runTest {
+        server.enqueue(MockResponse().setBody("x".repeat(64 * 1024 + 1)))
+        assertNull(api.readChildText("d", "f", "_baustelle.json"))
+    }
+
+    @Test fun readChildText_atLimit_returnsBody() = runTest {
+        server.enqueue(MockResponse().setBody("x".repeat(64 * 1024)))
+        assertEquals(64 * 1024, api.readChildText("d", "f", "_baustelle.json")!!.length)
+    }
+
     @Test fun readChildText_returnsBody_and404Null() = runTest {
         server.enqueue(MockResponse().setBody("""{"id":"x"}"""))
         server.enqueue(MockResponse().setResponseCode(404))

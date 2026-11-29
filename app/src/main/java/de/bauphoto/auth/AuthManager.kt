@@ -32,7 +32,7 @@ data class SignedInAccount(val username: String, val displayName: String)
 /** Microsoft sign-in (personal accounts) via MSAL; provides Graph access tokens. */
 class AuthManager(private val context: Context) : TokenProvider {
     // offline_access/openid/profile are added by MSAL itself.
-    private val scopes = listOf("Files.ReadWrite.All", "User.Read")
+    private val scopes = listOf("Files.ReadWrite.All")
 
     private val _account = MutableStateFlow<SignedInAccount?>(null)
     val account: StateFlow<SignedInAccount?> = _account

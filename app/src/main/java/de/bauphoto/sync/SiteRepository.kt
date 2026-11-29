@@ -5,6 +5,7 @@ import de.bauphoto.data.SITE_INFO_FILE
 import de.bauphoto.data.Site
 import de.bauphoto.data.SiteDao
 import de.bauphoto.data.SiteJsonCodec
+import de.bauphoto.data.isValid
 import de.bauphoto.data.toCandidate
 import de.bauphoto.data.toJson
 import de.bauphoto.data.toSite
@@ -37,7 +38,7 @@ class SiteRepository(
         val imported = mutableListOf<Site>()
         for (folder in graph.listChildFolders(root.driveId, root.itemId)) {
             val text = graph.readChildText(folder.driveId, folder.id, SITE_INFO_FILE) ?: continue
-            val json = runCatching { SiteJsonCodec.decode(text) }.getOrNull() ?: continue
+            val json = runCatching { SiteJsonCodec.decode(text) }.getOrNull()?.takeIf { it.isValid() } ?: continue
             // The folder name wins: people may rename folders in OneDrive.
             imported += json.toSite(folder.driveId, folder.id).copy(name = folder.name)
         }

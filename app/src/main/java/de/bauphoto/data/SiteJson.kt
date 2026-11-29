@@ -8,6 +8,7 @@ import java.time.Instant
 
 const val SITE_INFO_FILE = "_baustelle.json"
 const val DEFAULT_RADIUS_M = 150
+const val MAX_SITE_RADIUS_M = 1000
 
 /** Content of `_baustelle.json` inside each site folder. */
 @Serializable
@@ -21,6 +22,10 @@ data class SiteJson(
     val createdBy: String,
     val createdAt: String,
 )
+
+/** `_baustelle.json` can be edited by anyone with write access to the shared folder: only trust sane values. */
+fun SiteJson.isValid(): Boolean =
+    lat in -90.0..90.0 && lon in -180.0..180.0 && radiusM in 1..MAX_SITE_RADIUS_M
 
 object SiteJsonCodec {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }

@@ -3,6 +3,7 @@ package de.bauphoto.ui.capture
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import de.bauphoto.data.DEFAULT_RADIUS_M
+import de.bauphoto.data.MAX_SITE_RADIUS_M
 import de.bauphoto.data.MediaDao
 import de.bauphoto.data.MediaItem
 import de.bauphoto.data.MediaStatus
@@ -31,7 +32,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 
 const val LOW_ACCURACY_M = 50f
-const val MAX_RADIUS_M = 1000
+const val MAX_RADIUS_M = MAX_SITE_RADIUS_M
 const val FRESH_FIX_WINDOW_MS = 5 * 60 * 1000L
 const val NO_GPS_NEW_SITE = "Kein GPS-Standort – neue Baustelle nicht möglich. Bitte später erneut versuchen."
 

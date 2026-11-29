@@ -24,6 +24,7 @@ import java.io.RandomAccessFile
 
 private val JSON_TYPE = "application/json".toMediaType()
 private const val CONFLICT = "@microsoft.graph.conflictBehavior"
+private const val MAX_TEXT_BYTES = 64L * 1024
 
 class OkHttpGraphApi(
     baseUrl: String = "https://graph.microsoft.com/v1.0",
@@ -115,7 +116,13 @@ class OkHttpGraphApi(
     override suspend fun readChildText(driveId: String, folderId: String, name: String): String? {
         val req = authed(Request.Builder().url(childPath(driveId, folderId, name, "content").build()))
         return call(req) { r ->
-            if (r.code == 404) null else r.requireOk().body!!.string()
+            if (r.code == 404) {
+                null
+            } else {
+                // Shared-folder content is untrusted: refuse oversized files instead of loading them into memory.
+                val src = r.requireOk().body!!.source()
+                if (src.request(MAX_TEXT_BYTES + 1)) null else src.readUtf8()
+            }
         }
     }
 

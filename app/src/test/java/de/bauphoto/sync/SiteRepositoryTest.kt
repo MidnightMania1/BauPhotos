@@ -68,6 +68,19 @@ class SiteRepositoryTest {
         assertEquals(listOf("a"), db.siteDao().all().map { it.id })
     }
 
+    // _baustelle.json is written by any team member with write access: out-of-range values must not be trusted.
+    @Test fun sync_skipsSiteJsonWithOutOfRangeValues() = runTest {
+        fun j(id: String, lat: Double, lon: Double, r: Int) =
+            """{"id":"$id","name":"n","lat":$lat,"lon":$lon,"radiusM":$r,"createdBy":"x","createdAt":"t"}"""
+        graph.addSiteFolder("ok", "Gut", j("ok", 48.0, 11.0, 1000))
+        graph.addSiteFolder("r0", "Radius 0", j("r0", 48.0, 11.0, 0))
+        graph.addSiteFolder("rBig", "Radius riesig", j("rBig", 48.0, 11.0, 10_000_000))
+        graph.addSiteFolder("lat", "Breite falsch", j("lat", 91.0, 11.0, 150))
+        graph.addSiteFolder("lon", "Länge falsch", j("lon", 48.0, -181.0, 150))
+        assertEquals(1, repo.sync())
+        assertEquals(listOf("ok"), db.siteDao().all().map { it.id })
+    }
+
     @Test fun sync_removesDeletedRemoteSites_keepsPending() = runTest {
         db.siteDao().upsert(testSite("old"))
         db.siteDao().upsert(testSite("local", pending = true))
