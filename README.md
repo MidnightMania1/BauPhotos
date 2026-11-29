@@ -36,15 +36,19 @@ Ordner dürfen in OneDrive umbenannt werden. Den Radius einer Baustelle kannst d
      keytool -exportcert -alias androiddebugkey -keystore %USERPROFILE%\.android\debug.keystore | openssl sha1 -binary | openssl base64
      ```
    - Das Portal zeigt danach eine **Umleitungs-URI** `msauth://de.bauphoto/<hash>` an.
-5. **API-Berechtigungen** → **Berechtigung hinzufügen** → Microsoft Graph → Delegiert →
-   `Files.ReadWrite.All` und `User.Read`.
+   - Für die Release-Version eine **zweite** Android-Plattform mit dem Hash des Release-Schlüssels anlegen
+     (siehe „Release-APK für das Team“).
+5. **API-Berechtigungen** → **Berechtigung hinzufügen** → Microsoft Graph → Delegiert → `Files.ReadWrite.All`.
+   (`User.Read` wird nicht gebraucht und kann entfernt werden.) **Kein Client-Secret anlegen** – die App braucht keins.
 
 ### 2. Werte in die App eintragen
 
-- `app/src/main/res/raw/auth_config.json`
+Pro Build-Typ gibt es eine eigene Konfiguration, weil Debug- und Release-Version mit verschiedenen Schlüsseln signiert sind:
+
+- `app/src/debug/res/raw/auth_config.json` und `app/src/release/res/raw/auth_config.json`
   - `client_id` → deine Client-ID
   - `redirect_uri` → die Umleitungs-URI aus dem Portal (**URL-kodiert**, also `+` → `%2B`, `/` → `%2F`, `=` → `%3D`)
-- `app/src/main/AndroidManifest.xml` → bei `BrowserTabActivity` `android:path="/<hash>"`
+- `app/build.gradle.kts` → `manifestPlaceholders["msalRedirectPath"]` je Build-Typ: `"/<hash>"`
   (**nicht** kodiert, genau wie `keytool` ihn ausgibt).
 
 ### 3. Gemeinsamen Ordner anlegen und teilen
@@ -71,3 +75,18 @@ export JAVA_HOME="/c/Program Files/Android/Android Studio/jbr"
 Weil das Projekt in OneDrive liegt, landen Build-Ausgaben unter `%LOCALAPPDATA%\BauPhotoBuild\`
 (OneDrive sperrt sonst Dateien im `build`-Ordner). Die APK liegt dort unter
 `app\outputs\apk\debug\app-debug.apk`.
+
+## Release-APK für das Team
+
+Die Release-Version ist mit einem eigenen Schlüssel signiert und mit R8 verkleinert.
+
+- Schlüssel: `release.jks`, Passwörter in `keystore.properties` – beide **nicht in Git**.
+  **Sicher aufbewahren** (z.B. Passwort-Manager + Kopie auf USB-Stick). Ohne diesen Schlüssel kann keine
+  Update-Version mehr gebaut werden, die sich über die installierte App installieren lässt.
+- Hash des Release-Schlüssels (für Azure, zweite Android-Plattform): `ogqzPXzFe5otD5QpWe6CtioKCag=`
+- Bauen: `./gradlew assembleRelease` → `%LOCALAPPDATA%\BauPhotoBuild\app\outputs\apk\release\app-release.apk`
+- Verteilen: APK per Link oder USB weitergeben; auf dem Handy „Installation aus unbekannten Quellen“ für die
+  Datei-App erlauben. Für Updates `versionCode` in `app/build.gradle.kts` erhöhen.
+- Teammitglieder brauchen **kein Azure-Konto** – nur ein Microsoft-Konto und Zugriff auf den geteilten Ordner.
+
+Datenschutzhinweise fürs Team: [PRIVACY.md](PRIVACY.md)

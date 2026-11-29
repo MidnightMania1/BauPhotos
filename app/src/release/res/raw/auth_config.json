@@ -1,0 +1,17 @@
+{
+  "client_id": "2acf1536-00cc-41f8-99e5-de65c5b0702f",
+  "authorization_user_agent": "DEFAULT",
+  "redirect_uri": "msauth://de.bauphoto/ogqzPXzFe5otD5QpWe6CtioKCag%3D",
+  "account_mode": "SINGLE",
+  "broker_redirect_uri_registered": false,
+  "authorities": [
+    {
+      "type": "AAD",
+      "audience": {
+        "type": "PersonalMicrosoftAccount",
+        "tenant_id": "consumers"
+      },
+      "default": true
+    }
+  ]
+}

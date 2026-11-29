@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -17,9 +19,32 @@ android {
         versionName = "0.1.0"
     }
 
+    // Release key + passwords live in keystore.properties (not in git). Without it, release builds are unsigned.
+    val keystoreProps = rootProject.file("keystore.properties").takeIf { it.exists() }?.let { f ->
+        Properties().apply { f.inputStream().use { load(it) } }
+    }
+    signingConfigs {
+        if (keystoreProps != null) {
+            create("release") {
+                storeFile = rootProject.file(keystoreProps.getProperty("storeFile"))
+                storePassword = keystoreProps.getProperty("storePassword")
+                keyAlias = keystoreProps.getProperty("keyAlias")
+                keyPassword = keystoreProps.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
+        // MSAL redirect path = "/" + signature hash of the signing key (must match src/<type>/res/raw/auth_config.json).
+        debug {
+            manifestPlaceholders["msalRedirectPath"] = "/mk9A+SXygmivIhzDF5RsNtvTiTQ="
+        }
         release {
-            isMinifyEnabled = false
+            manifestPlaceholders["msalRedirectPath"] = "/ogqzPXzFe5otD5QpWe6CtioKCag="
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfigs.findByName("release")?.let { signingConfig = it }
         }
     }
     compileOptions {

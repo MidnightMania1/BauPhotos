@@ -7,3 +7,8 @@ local.properties
 captures/
 .kotlin/
 .vscode/
+
+# Release signing (never commit)
+*.jks
+*.keystore
+keystore.properties
