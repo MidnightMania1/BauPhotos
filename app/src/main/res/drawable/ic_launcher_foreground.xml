@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Camera viewfinder corners (photo) framing a hard hat (construction site). Kept inside the 66dp safe zone. -->
+<!-- Camera viewfinder corners (photo) framing a tower crane (construction site). Kept inside the 66dp safe zone. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
@@ -12,10 +12,8 @@
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
         android:pathData="M32,42V32H42 M66,32H76V42 M32,66V76H42 M66,76H76V66" />
-    <!-- hard hat: dome -->
-    <path android:fillColor="#FFC857" android:pathData="M40,60A14,14 0,0 1,68,60Z" />
-    <!-- hard hat: ridge -->
-    <path android:fillColor="#E0A63A" android:pathData="M52.5,46.6h3v13.4h-3z" />
-    <!-- hard hat: brim -->
-    <path android:fillColor="#FFC857" android:pathData="M36,60H72V63.5Q72,65 70.5,65H37.5Q36,65 36,63.5Z" />
+    <!-- tower crane: jib, mast with tip, counterweight, cable with hook block, base -->
+    <path android:fillColor="#FFC857" android:pathData="M38,42h32v3h-32z M49,45h3v23h-3z M49,42L50.5,37L52,42z M63,55h4v3h-4z M44,67h13v3h-13z" />
+    <path android:fillColor="#E0A63A" android:pathData="M39,45h5v5h-5z" />
+    <path android:strokeColor="#FFC857" android:strokeWidth="1.6" android:pathData="M65,45V55" />
 </vector>
