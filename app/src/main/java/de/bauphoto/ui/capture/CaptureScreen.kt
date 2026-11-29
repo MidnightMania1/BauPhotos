@@ -86,6 +86,7 @@ fun captureViewModel(): CaptureViewModel {
             locate = { c.location.currentFix() },
             userName = { c.settings.userName.first() },
             enqueueUpload = { Work.enqueueUpload(app, c.settings.wifiOnlyVideos.first()) },
+            askNote = { c.settings.askFileNote.first() },
         )
     }
 }
@@ -98,6 +99,7 @@ fun AssignmentUi(vm: CaptureViewModel) {
         is CaptureUi.ChooseSite -> SiteChoiceDialog(
             s, onChoose = { vm.onSiteChosen(s.mediaId, it) }, onNewSite = { vm.onNewSiteRequested(s.mediaId) }, onLater = vm::onDismiss,
         )
+        is CaptureUi.AskNote -> NoteDialog(s, onDone = { vm.onNoteEntered(s.mediaId, it) })
         is CaptureUi.NewSite -> NewSiteDialog(s, onConfirm = { n, r -> vm.onNewSiteConfirmed(s.mediaId, n, r) }, onLater = vm::onDismiss)
         else -> Unit
     }

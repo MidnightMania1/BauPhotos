@@ -48,6 +48,7 @@ class SettingsViewModel(private val c: AppContainer, private val onRootChosen: (
     val root: StateFlow<RootFolder?> = c.settings.rootFolder.stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val userName: StateFlow<String> = c.settings.userName.stateIn(viewModelScope, SharingStarted.Eagerly, "")
     val wifiOnly: StateFlow<Boolean> = c.settings.wifiOnlyVideos.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+    val askNote: StateFlow<Boolean> = c.settings.askFileNote.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     val candidates = MutableStateFlow<List<RootFolderOption>>(emptyList())
     val loading = MutableStateFlow(false)
@@ -78,6 +79,7 @@ class SettingsViewModel(private val c: AppContainer, private val onRootChosen: (
 
     fun setUserName(n: String) = viewModelScope.launch { c.settings.setUserName(n) }
     fun setWifiOnly(b: Boolean) = viewModelScope.launch { c.settings.setWifiOnlyVideos(b) }
+    fun setAskNote(b: Boolean) = viewModelScope.launch { c.settings.setAskFileNote(b) }
 }
 
 @Composable
@@ -89,6 +91,7 @@ fun SettingsScreen(onRootChosen: () -> Unit = {}) {
     val root by vm.root.collectAsStateWithLifecycle()
     val userName by vm.userName.collectAsStateWithLifecycle()
     val wifiOnly by vm.wifiOnly.collectAsStateWithLifecycle()
+    val askNote by vm.askNote.collectAsStateWithLifecycle()
     val candidates by vm.candidates.collectAsStateWithLifecycle()
     val loading by vm.loading.collectAsStateWithLifecycle()
     val listError by vm.listError.collectAsStateWithLifecycle()
@@ -114,6 +117,10 @@ fun SettingsScreen(onRootChosen: () -> Unit = {}) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Videos nur über WLAN hochladen", Modifier.weight(1f))
             Switch(checked = wifiOnly, onCheckedChange = vm::setWifiOnly)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Nach jeder Aufnahme Text für den Dateinamen abfragen", Modifier.weight(1f))
+            Switch(checked = askNote, onCheckedChange = vm::setAskNote)
         }
 
         HorizontalDivider()

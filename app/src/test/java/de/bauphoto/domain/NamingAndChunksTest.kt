@@ -6,9 +6,35 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 
 class NamingAndChunksTest {
-    @Test fun fileName() {
-        assertEquals("2026-11-28_14-03-22_florian.jpg",
+    @Test fun fileName_withoutSeconds() {
+        assertEquals("2026-11-28_14-03_florian.jpg",
             mediaFileName(LocalDateTime.of(2026, 11, 28, 14, 3, 22), "florian", "jpg"))
+    }
+
+    @Test fun fileName_withNote() {
+        assertEquals("2026-11-28_14-03_florian_Bewehrung Decke OG.jpg",
+            mediaFileName(LocalDateTime.of(2026, 11, 28, 14, 3), "florian", "jpg", "Bewehrung Decke OG"))
+    }
+
+    @Test fun fileName_blankNote_isIgnored() {
+        assertEquals("2026-11-28_14-03_florian.mp4",
+            mediaFileName(LocalDateTime.of(2026, 11, 28, 14, 3), "florian", "mp4", "  :?  "))
+    }
+
+    @Test fun fileNote_removesForbiddenChars() {
+        assertEquals("Decke-OG Bewehrung", sanitizeFileNote("""Decke/OG: Bewehrung?*"<>|\"""))
+    }
+
+    @Test fun fileNote_newlinesAndSpacesCollapsed() {
+        assertEquals("Achse A Wand", sanitizeFileNote("  Achse A\n\tWand  "))
+    }
+
+    @Test fun fileNote_trailingDotsRemoved() {
+        assertEquals("Fertig", sanitizeFileNote("Fertig..."))
+    }
+
+    @Test fun fileNote_limitedTo60Chars() {
+        assertEquals(60, sanitizeFileNote("x".repeat(100)).length)
     }
 
     @Test fun userTag_sanitizes() {

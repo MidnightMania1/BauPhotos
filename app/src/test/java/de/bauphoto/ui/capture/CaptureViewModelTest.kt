@@ -74,7 +74,7 @@ class CaptureViewModelTest {
         val m = onlyMedia()
         assertEquals("s", m.siteId)
         assertEquals(MediaStatus.QUEUED, m.status)
-        assertEquals("2026-11-28_13-00-00_florian.jpg", m.remoteName)
+        assertEquals("2026-11-28_13-00_florian.jpg", m.remoteName)
         assertEquals(1, enqueued)
     }
 
@@ -188,6 +188,38 @@ class CaptureViewModelTest {
         override fun getZone() = zone
         override fun withZone(z: ZoneId) = MutableClock(instant, z)
         override fun instant() = instant
+    }
+
+    private fun noteVm() = CaptureViewModel(
+        repo = repo, media = db.mediaDao(), address = { address }, locate = { freshFix },
+        userName = { "Florian" }, enqueueUpload = { enqueued++ },
+        clock = Clock.fixed(Instant.parse("2026-11-28T12:00:00Z"), ZoneId.of("Europe/Berlin")),
+        askNote = { true },
+    )
+
+    @Test fun askNote_on_asksBeforeAssigning_thenAppendsSanitizedNote() = runTest {
+        db.siteDao().upsert(testSite("s", lat = here.lat, lon = here.lon))
+        val vm2 = noteVm()
+        vm2.onCaptured(photo(), MediaType.PHOTO, Fix(here, 5f)).join()
+        val ui = vm2.ui.value as CaptureUi.AskNote
+        assertEquals("2026-11-28_13-00_florian.jpg", ui.baseName)
+        assertEquals(0, enqueued)
+        vm2.onNoteEntered(ui.mediaId, "Decke/OG").join()
+        assertEquals("2026-11-28_13-00_florian_Decke-OG.jpg", onlyMedia().remoteName)
+        assertEquals(CaptureUi.Assigned("Site s", lowAccuracy = false), vm2.ui.value)
+    }
+
+    @Test fun askNote_emptyText_keepsName() = runTest {
+        db.siteDao().upsert(testSite("s", lat = here.lat, lon = here.lon))
+        val vm2 = noteVm()
+        vm2.onCaptured(photo(), MediaType.PHOTO, Fix(here, 5f)).join()
+        vm2.onNoteEntered((vm2.ui.value as CaptureUi.AskNote).mediaId, "").join()
+        assertEquals("2026-11-28_13-00_florian.jpg", onlyMedia().remoteName)
+    }
+
+    @Test fun askNote_off_noPrompt() = runTest {
+        vm.onCaptured(photo(), MediaType.PHOTO, Fix(here, 5f)).join()
+        assertTrue(vm.ui.value !is CaptureUi.AskNote)
     }
 
     @Test fun dismiss_leavesWaiting() = runTest {

@@ -2,6 +2,8 @@ package de.bauphoto
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -9,7 +11,6 @@ import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -26,6 +27,7 @@ import androidx.navigation.compose.rememberNavController
 import de.bauphoto.ui.capture.CaptureScreen
 import de.bauphoto.ui.queue.QueueScreen
 import de.bauphoto.ui.settings.SettingsScreen
+import de.bauphoto.ui.theme.BauPhotoTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 
@@ -42,7 +44,12 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // Small local read; decides whether setup is needed before showing the camera.
         val configured = runBlocking { container.settings.rootFolder.first() != null }
-        setContent { MaterialTheme { App(start = if (configured) "capture" else "settings") } }
+        // Dark blueprint UI in any system mode: light status/navigation bar icons.
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+        )
+        setContent { BauPhotoTheme { App(start = if (configured) "capture" else "settings") } }
     }
 }
 

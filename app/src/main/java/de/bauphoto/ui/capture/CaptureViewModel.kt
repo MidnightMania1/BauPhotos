@@ -11,6 +11,7 @@ import de.bauphoto.domain.GeoPoint
 import de.bauphoto.domain.MatchResult
 import de.bauphoto.domain.SiteCandidate
 import de.bauphoto.domain.SiteMatcher
+import de.bauphoto.domain.addNote
 import de.bauphoto.domain.distanceMeters
 import de.bauphoto.domain.fallbackSiteName
 import de.bauphoto.domain.mediaFileName
@@ -36,6 +37,8 @@ const val NO_GPS_NEW_SITE = "Kein GPS-Standort – neue Baustelle nicht möglich
 
 sealed interface CaptureUi {
     data object Idle : CaptureUi
+    /** Optional text for the file name, asked right after the capture (if enabled in settings). */
+    data class AskNote(val mediaId: Long, val baseName: String) : CaptureUi
     data class Assigned(val siteName: String, val lowAccuracy: Boolean) : CaptureUi
     /** Distance is null when the capture has no GPS fix. */
     data class ChooseSite(
@@ -61,6 +64,7 @@ class CaptureViewModel(
     private val userName: suspend () -> String,
     private val enqueueUpload: suspend () -> Unit,
     private val clock: Clock = Clock.systemDefaultZone(),
+    private val askNote: suspend () -> Boolean = { false },
 ) : ViewModel() {
     private val _ui = MutableStateFlow<CaptureUi>(CaptureUi.Idle)
     val ui: StateFlow<CaptureUi> = _ui
@@ -73,7 +77,16 @@ class CaptureViewModel(
             remoteName = mediaFileName(LocalDateTime.now(clock), userTag(userName()), ext),
             status = MediaStatus.WAITING_FOR_SITE,
         )
-        decide(item.copy(id = media.insert(item)))
+        val saved = item.copy(id = media.insert(item)) // saved first: a dismissed prompt never loses the capture
+        if (askNote()) _ui.value = CaptureUi.AskNote(saved.id, saved.remoteName) else decide(saved)
+    }
+
+    /** Appends the (sanitized) note to the file name, then assigns the site. Blank text keeps the name. */
+    fun onNoteEntered(mediaId: Long, note: String): Job = viewModelScope.launch {
+        val item = media.byId(mediaId) ?: return@launch
+        val named = item.copy(remoteName = addNote(item.remoteName, note))
+        media.update(named)
+        decide(named)
     }
 
     fun startLocating(): Deferred<Fix?> = viewModelScope.async { locate() }

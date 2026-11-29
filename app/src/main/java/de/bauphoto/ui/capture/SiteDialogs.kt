@@ -20,6 +20,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import de.bauphoto.domain.MAX_NOTE_LENGTH
+import de.bauphoto.domain.addNote
+import de.bauphoto.domain.sanitizeFileNote
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -57,6 +60,35 @@ fun SiteChoiceDialog(
         },
         confirmButton = { TextButton(onClick = onNewSite) { Text("Neue Baustelle") } },
         dismissButton = { TextButton(onClick = onLater) { Text("Später") } },
+    )
+}
+
+@Composable
+fun NoteDialog(ui: CaptureUi.AskNote, onDone: (String) -> Unit) {
+    var text by remember(ui.mediaId) { mutableStateOf("") }
+    val collapsed = text.trim().replace(Regex("""\s+"""), " ")
+    val changed = collapsed.isNotEmpty() && sanitizeFileNote(text) != collapsed
+
+    AlertDialog(
+        onDismissRequest = { onDone("") },
+        title = { Text("Text zum Dateinamen") },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = text, onValueChange = { text = it }, singleLine = true,
+                    label = { Text("z. B. Bewehrung Decke OG") },
+                )
+                Text("Dateiname: ${addNote(ui.baseName, text)}", style = MaterialTheme.typography.bodySmall)
+                if (changed) {
+                    Text(
+                        """Nicht erlaubte Zeichen ( \ / : * ? " < > | ) werden ersetzt; max. $MAX_NOTE_LENGTH Zeichen.""",
+                        color = MaterialTheme.colorScheme.tertiary, style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onDone(text) }) { Text("Übernehmen") } },
+        dismissButton = { TextButton(onClick = { onDone("") }) { Text("Ohne Text") } },
     )
 }
 
