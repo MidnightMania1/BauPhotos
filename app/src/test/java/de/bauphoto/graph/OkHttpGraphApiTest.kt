@@ -67,6 +67,61 @@ class OkHttpGraphApiTest {
         assertEquals(1, api.listRootCandidates().size)
     }
 
+    @Test fun listChildFolders_parsesLastModified() = runTest {
+        server.enqueue(json("""{"value":[{"id":"a","name":"A","folder":{},"lastModifiedDateTime":"2026-12-01T10:00:00Z"}]}"""))
+        assertEquals(java.time.Instant.parse("2026-12-01T10:00:00Z").toEpochMilli(), api.listChildFolders("d", "r").single().lastModified)
+    }
+
+    @Test fun renameItem_patchesName() = runTest {
+        server.enqueue(json("""{"id":"f","name":"Neuer Name","parentReference":{"driveId":"d"}}"""))
+        assertEquals(DriveItemRef("d", "f", "Neuer Name"), api.renameItem("d", "f", "Neuer Name"))
+        val req = server.takeRequest()
+        assertEquals("PATCH", req.method)
+        assertEquals("/v1.0/drives/d/items/f", req.path)
+        assertTrue(req.body.readUtf8().contains("\"name\":\"Neuer Name\""))
+    }
+
+    @Test fun renameItem_conflict_isPermanentError() = runTest {
+        server.enqueue(MockResponse().setResponseCode(409))
+        val e = runCatching { api.renameItem("d", "f", "X") }.exceptionOrNull()
+        assertTrue(e.toString(), e is GraphPermanentError)
+    }
+
+    @Test fun writeChildText_putsWithReplace() = runTest {
+        server.enqueue(json("""{"id":"j","name":"_baustelle.json","parentReference":{"driveId":"d"}}""", 200))
+        api.writeChildText("d", "f", "_baustelle.json", """{"a":1}""")
+        val req = server.takeRequest()
+        assertEquals("PUT", req.method)
+        assertTrue(req.path, req.path!!.startsWith("/v1.0/drives/d/items/f:/_baustelle.json:/content"))
+        assertTrue(req.path, req.path!!.contains("conflictBehavior=replace"))
+        assertEquals("""{"a":1}""", req.body.readUtf8())
+    }
+
+    @Test fun listFiles_onlyMediaFiles_detectsVideo_followsNextLink() = runTest {
+        val next = server.url("/v1.0/page2").toString()
+        server.enqueue(json("""{"value":[
+            {"id":"sub","name":"Unterordner","folder":{}},
+            {"id":"j","name":"_baustelle.json","size":200,"file":{"mimeType":"application/json"}},
+            {"id":"p","name":"a.jpg","size":1000,"webUrl":"https://onedrive/p","file":{"mimeType":"image/jpeg"}}
+        ],"@odata.nextLink":"$next"}"""))
+        server.enqueue(json("""{"value":[{"id":"v","name":"b.mp4","size":5000,"webUrl":"https://onedrive/v","file":{"mimeType":"video/mp4"}}]}"""))
+        assertEquals(
+            listOf(
+                RemoteFile("p", "a.jpg", 1000, isVideo = false, webUrl = "https://onedrive/p"),
+                RemoteFile("v", "b.mp4", 5000, isVideo = true, webUrl = "https://onedrive/v"),
+            ),
+            api.listFiles("d", "f"),
+        )
+    }
+
+    @Test fun thumbnail_returnsBytes_and404Null() = runTest {
+        server.enqueue(MockResponse().setBody(okio.Buffer().write(byteArrayOf(1, 2, 3))))
+        server.enqueue(MockResponse().setResponseCode(404))
+        assertEquals(listOf<Byte>(1, 2, 3), api.thumbnail("d", "i")!!.toList())
+        assertEquals("/v1.0/drives/d/items/i/thumbnails/0/medium/content", server.takeRequest().path)
+        assertNull(api.thumbnail("d", "i"))
+    }
+
     @Test fun readChildText_tooLarge_returnsNull() = runTest {
         server.enqueue(MockResponse().setBody("x".repeat(64 * 1024 + 1)))
         assertNull(api.readChildText("d", "f", "_baustelle.json"))
