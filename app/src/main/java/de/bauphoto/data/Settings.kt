@@ -20,6 +20,7 @@ class Settings(private val context: Context) {
         val userName = stringPreferencesKey("user_name")
         val wifiOnly = booleanPreferencesKey("wifi_only_videos")
         val askNote = booleanPreferencesKey("ask_file_note")
+        val siteSort = stringPreferencesKey("site_sort")
     }
 
     val rootFolder: Flow<RootFolder?> = context.store.data.map { p ->
@@ -29,6 +30,7 @@ class Settings(private val context: Context) {
     val userName: Flow<String> = context.store.data.map { it[K.userName] ?: "" }
     val wifiOnlyVideos: Flow<Boolean> = context.store.data.map { it[K.wifiOnly] ?: false }
     val askFileNote: Flow<Boolean> = context.store.data.map { it[K.askNote] ?: false }
+    val siteSort: Flow<String?> = context.store.data.map { it[K.siteSort] }
 
     suspend fun setRootFolder(r: RootFolder) {
         context.store.edit { it[K.driveId] = r.driveId; it[K.itemId] = r.itemId; it[K.rootName] = r.name }
@@ -36,4 +38,5 @@ class Settings(private val context: Context) {
     suspend fun setUserName(n: String) { context.store.edit { it[K.userName] = n } }
     suspend fun setWifiOnlyVideos(b: Boolean) { context.store.edit { it[K.wifiOnly] = b } }
     suspend fun setAskFileNote(b: Boolean) { context.store.edit { it[K.askNote] = b } }
+    suspend fun setSiteSort(name: String) { context.store.edit { it[K.siteSort] = name } }
 }

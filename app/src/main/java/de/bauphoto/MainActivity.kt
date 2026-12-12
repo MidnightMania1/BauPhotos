@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.CloudUpload
+import androidx.compose.material.icons.filled.Construction
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -27,6 +28,8 @@ import androidx.navigation.compose.rememberNavController
 import de.bauphoto.ui.capture.CaptureScreen
 import de.bauphoto.ui.queue.QueueScreen
 import de.bauphoto.ui.settings.SettingsScreen
+import de.bauphoto.ui.sites.SiteDetailScreen
+import de.bauphoto.ui.sites.SitesScreen
 import de.bauphoto.ui.theme.BauPhotoTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -36,6 +39,7 @@ private data class Tab(val route: String, val label: String, val icon: ImageVect
 private val tabs = listOf(
     Tab("capture", "Aufnahme", Icons.Filled.CameraAlt),
     Tab("queue", "Warteschlange", Icons.Filled.CloudUpload),
+    Tab("sites", "Baustellen", Icons.Filled.Construction),
     Tab("settings", "Einstellungen", Icons.Filled.Settings),
 )
 
@@ -66,7 +70,9 @@ private fun App(start: String) {
         NavigationBar {
             tabs.forEach { t ->
                 NavigationBarItem(
-                    selected = current?.destination?.route == t.route,
+                    // the site detail page belongs to the "Baustellen" tab
+                    selected = current?.destination?.route == t.route ||
+                        (t.route == "sites" && current?.destination?.route == "site/{id}"),
                     onClick = { go(t.route) },
                     icon = { Icon(t.icon, contentDescription = t.label) },
                     label = { Text(t.label) },
@@ -77,6 +83,10 @@ private fun App(start: String) {
         NavHost(nav, startDestination = start, modifier = Modifier.padding(pad)) {
             composable("capture") { CaptureScreen() }
             composable("queue") { QueueScreen() }
+            composable("sites") { SitesScreen(onOpen = { nav.navigate("site/$it") }) }
+            composable("site/{id}") { entry ->
+                SiteDetailScreen(entry.arguments?.getString("id").orEmpty(), onBack = { nav.popBackStack() })
+            }
             composable("settings") { SettingsScreen(onRootChosen = { go("capture") }) }
         }
     }
