@@ -45,7 +45,7 @@ class UploaderTest {
         db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), AppDatabase::class.java)
             .allowMainThreadQueries().build()
         graph = FakeGraphApi()
-        repo = SiteRepository(graph, db.siteDao(), { RootFolder("d", "root", "Baustellen") }, tmp.root)
+        repo = SiteRepository(graph, db.siteDao(), { RootFolder("d", "root", "Baustellen") })
         uploader = Uploader(graph, db.mediaDao(), db.siteDao(), repo)
         graph.addSiteFolder("fs", "Site s", null)
     }
@@ -240,6 +240,14 @@ class UploaderTest {
         val m = db.mediaDao().byId(id)!!
         assertEquals(MediaStatus.FAILED, m.status)
         assertEquals("Bitte in den Einstellungen neu anmelden", m.error)
+    }
+
+    @Test fun done_marksSiteAsUsedAtCaptureTime() = runTest {
+        site()
+        val id = media(file(10))
+        db.mediaDao().update(db.mediaDao().byId(id)!!.copy(capturedAt = 7_000))
+        uploader.runOnce(allowVideos = true)
+        assertEquals(7_000L, db.siteDao().byId("s")!!.lastUsedAt)
     }
 
     @Test fun missingLocalFile_marksFailed() = runTest {

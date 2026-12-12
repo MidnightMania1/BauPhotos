@@ -58,6 +58,7 @@ class Uploader(
                     current = uploadLarge(current, site, file)
                 }
                 media.update(current.copy(status = MediaStatus.DONE, uploadUrl = null, uploadedBytes = file.length()))
+                sites.touch(site.id, item.capturedAt)
                 file.delete()
             } catch (e: CancellationException) {
                 media.update(media.byId(item.id)!!.copy(status = MediaStatus.QUEUED)); throw e

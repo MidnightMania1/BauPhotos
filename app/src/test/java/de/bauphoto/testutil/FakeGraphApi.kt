@@ -114,8 +114,10 @@ class FakeGraphApi : GraphApi {
     override suspend fun sessionNextOffset(uploadUrl: String): Long? = sessions[uploadUrl]?.received
 
     var renameCalls = 0
+    var writeTextError: Exception? = null
 
     override suspend fun writeChildText(driveId: String, folderId: String, name: String, text: String): DriveItemRef {
+        writeTextError?.let { throw it }
         if (folderId !in folders) throw GraphNotFound()
         files[folderId to name] = text.toByteArray() // replace, never " 1"
         return DriveItemRef(driveId, "t${nextId++}", name)
