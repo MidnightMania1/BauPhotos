@@ -22,3 +22,9 @@ object SiteMatcher {
         }
     }
 }
+
+/** Sites a new site at [point] with a radius of up to [maxRadiusM] could overlap, nearest first (for the overlap hint). */
+fun nearbySites(point: GeoPoint, sites: List<SiteCandidate>, maxRadiusM: Int): List<Pair<SiteCandidate, Double>> =
+    sites.map { it to distanceMeters(point, it.center) }
+        .filter { (s, d) -> d <= maxRadiusM + s.radiusM }
+        .sortedBy { it.second }

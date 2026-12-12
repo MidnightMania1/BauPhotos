@@ -1,0 +1,170 @@
+package de.bauphoto.ui.sites
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import de.bauphoto.data.DEFAULT_RADIUS_M
+import de.bauphoto.data.MediaDao
+import de.bauphoto.data.MediaItem
+import de.bauphoto.data.MediaStatus
+import de.bauphoto.data.MediaType
+import de.bauphoto.data.Site
+import de.bauphoto.data.SiteDao
+import de.bauphoto.data.toCandidate
+import de.bauphoto.domain.GeoPoint
+import de.bauphoto.domain.fallbackSiteName
+import de.bauphoto.domain.mediaFileName
+import de.bauphoto.domain.nearbySites
+import de.bauphoto.domain.userTag
+import de.bauphoto.graph.GraphPermanentError
+import de.bauphoto.graph.RemoteFile
+import de.bauphoto.location.AddressSource
+import de.bauphoto.location.Fix
+import de.bauphoto.sync.SiteRepository
+import de.bauphoto.ui.capture.CaptureUi
+import de.bauphoto.ui.capture.MAX_RADIUS_M
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.InputStream
+import java.time.Clock
+import java.time.LocalDate
+import java.time.LocalDateTime
+
+const val NO_GPS = "Kein GPS-Standort – bitte erneut versuchen"
+
+sealed interface FilesState {
+    data object Loading : FilesState
+    data class Loaded(val files: List<RemoteFile>) : FilesState
+    data class Error(val message: String) : FilesState
+}
+
+class SitesViewModel(
+    private val repo: SiteRepository,
+    private val siteDao: SiteDao,
+    private val media: MediaDao,
+    private val mediaDir: File,
+    private val locate: suspend () -> Fix?,
+    private val address: AddressSource,
+    private val userName: suspend () -> String,
+    private val enqueueUpload: suspend () -> Unit,
+    private val enqueueSync: () -> Unit,
+    sortFlow: Flow<SiteSort>,
+    private val saveSort: suspend (SiteSort) -> Unit,
+    private val clock: Clock = Clock.systemDefaultZone(),
+) : ViewModel() {
+    val query = MutableStateFlow("")
+    val sort: StateFlow<SiteSort> = sortFlow.stateIn(viewModelScope, SharingStarted.Eagerly, SiteSort.NAME_ASC)
+    val sites: StateFlow<List<Site>> = combine(siteDao.observeAll(), query, sort) { all, q, s -> listSites(all, q, s) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** One-line feedback for a snackbar; cleared by the screen after showing it. */
+    val message = MutableStateFlow<String?>(null)
+
+    /** Dialog state for "Neue Baustelle hier" (the capture dialog is reused, mediaId is unused = 0). */
+    val newSite = MutableStateFlow<CaptureUi.NewSite?>(null)
+    private var newSitePoint: GeoPoint? = null
+
+    val files = MutableStateFlow<FilesState>(FilesState.Loading)
+
+    fun setSort(s: SiteSort) = viewModelScope.launch { saveSort(s) }
+    fun refresh() = enqueueSync()
+
+    fun newSiteHere(): Job = viewModelScope.launch {
+        val point = locate()?.point ?: run { message.value = NO_GPS; return@launch }
+        newSitePoint = point
+        newSite.value = CaptureUi.NewSite(
+            mediaId = 0,
+            suggestedName = address.lookup(point) ?: fallbackSiteName(LocalDate.now(clock), point),
+            radiusM = DEFAULT_RADIUS_M,
+            nearby = nearbySites(point, siteDao.all().map { it.toCandidate() }, MAX_RADIUS_M),
+        )
+    }
+
+    fun confirmNewSite(name: String, radiusM: Int): Job = viewModelScope.launch {
+        val point = newSitePoint ?: return@launch
+        if (name.isBlank()) return@launch
+        repo.createLocalSite(name.trim(), point, radiusM.coerceIn(1, MAX_RADIUS_M), address.lookup(point), userName())
+        newSite.value = null
+        newSitePoint = null
+        enqueueUpload() // the upload worker creates the folder and its _baustelle.json
+        message.value = "Baustelle angelegt"
+    }
+
+    fun cancelNewSite() { newSite.value = null; newSitePoint = null }
+
+    fun editSite(siteId: String, name: String, radiusM: Int, useCurrentLocation: Boolean): Job = viewModelScope.launch {
+        val center = if (useCurrentLocation) locate()?.point ?: run { message.value = NO_GPS; return@launch } else null
+        message.value = try {
+            repo.updateSite(siteId, name, radiusM, center)
+            "Gespeichert"
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            errorText(e)
+        }
+    }
+
+    fun loadFiles(siteId: String): Job = viewModelScope.launch {
+        files.value = FilesState.Loading
+        files.value = try {
+            FilesState.Loaded(repo.files(siteId))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            FilesState.Error(if (e is GraphPermanentError) errorText(e) else "Vorschau braucht Internet")
+        }
+    }
+
+    suspend fun thumbnail(site: Site, file: RemoteFile): ByteArray? = runCatching { repo.thumbnail(site, file) }.getOrNull()
+
+    /** Copies picked gallery files into the app and queues them for this site (uploads also work offline later). */
+    fun importMedia(siteId: String, picked: List<Pair<String, () -> InputStream>>): Job = viewModelScope.launch {
+        val tag = userTag(userName())
+        var count = 0
+        for ((mime, open) in picked) {
+            val type = if (mime.startsWith("video/")) MediaType.VIDEO else MediaType.PHOTO
+            val ext = extensionFor(mime, type)
+            val target = File(mediaDir, "${System.nanoTime()}.$ext")
+            val ok = withContext(Dispatchers.IO) {
+                runCatching { open().use { input -> target.outputStream().use { input.copyTo(it) } } }.isSuccess
+            }
+            if (!ok) { target.delete(); continue }
+            media.insert(
+                MediaItem(
+                    localPath = target.path, type = type, capturedAt = clock.millis(),
+                    lat = null, lon = null, accuracyM = null, siteId = siteId,
+                    remoteName = mediaFileName(LocalDateTime.now(clock), tag, ext), // same minute → OneDrive adds " 1"
+                    status = MediaStatus.QUEUED,
+                ),
+            )
+            count++
+        }
+        if (count > 0) enqueueUpload()
+        message.value = when (count) {
+            picked.size -> "$count Datei(en) werden hochgeladen"
+            else -> "$count von ${picked.size} Datei(en) übernommen"
+        }
+    }
+
+    private fun extensionFor(mime: String, type: MediaType): String =
+        when (val sub = mime.substringAfter('/', "").lowercase()) {
+            "jpeg", "" -> if (type == MediaType.VIDEO) "mp4" else "jpg"
+            "quicktime" -> "mov"
+            "3gpp" -> "3gp"
+            else -> sub.filter { it.isLetterOrDigit() }.take(5).ifEmpty { "bin" }
+        }
+
+    private fun errorText(e: Exception): String = when (e) {
+        is GraphPermanentError, is IllegalArgumentException -> e.message ?: "Fehler"
+        else -> "Keine Internetverbindung – bitte später erneut versuchen"
+    }
+}

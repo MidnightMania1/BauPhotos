@@ -12,8 +12,8 @@ import de.bauphoto.domain.GeoPoint
 import de.bauphoto.domain.MatchResult
 import de.bauphoto.domain.SiteCandidate
 import de.bauphoto.domain.SiteMatcher
+import de.bauphoto.domain.nearbySites
 import de.bauphoto.domain.addNote
-import de.bauphoto.domain.distanceMeters
 import de.bauphoto.domain.fallbackSiteName
 import de.bauphoto.domain.mediaFileName
 import de.bauphoto.domain.userTag
@@ -147,10 +147,7 @@ class CaptureViewModel(
     }
 
     private suspend fun newSiteUi(mediaId: Long, point: GeoPoint): CaptureUi.NewSite {
-        val nearby = repo.candidates()
-            .map { it to distanceMeters(point, it.center) }
-            .filter { (s, d) -> d <= MAX_RADIUS_M + s.radiusM }
-            .sortedBy { it.second }
+        val nearby = nearbySites(point, repo.candidates(), MAX_RADIUS_M)
         val name = address.lookup(point) ?: fallbackSiteName(LocalDate.now(clock), point)
         return CaptureUi.NewSite(mediaId, name, DEFAULT_RADIUS_M, nearby)
     }
