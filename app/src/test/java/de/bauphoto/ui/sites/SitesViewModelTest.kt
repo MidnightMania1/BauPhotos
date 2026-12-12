@@ -122,6 +122,20 @@ class SitesViewModelTest {
         assertTrue(vm2.newSite.value != null)
     }
 
+    @Test fun newSiteHere_locationSwitchedOff_saysSoWithoutSearching() = runTest {
+        var asked = false
+        val vm2 = SitesViewModel(
+            repo = SiteRepository(graph, db.siteDao(), { RootFolder("d", "root", "B") }),
+            siteDao = db.siteDao(), media = db.mediaDao(), mediaDir = mediaDir,
+            locate = { asked = true; null }, address = { null }, userName = { "Florian" },
+            enqueueUpload = {}, enqueueSync = {}, sortFlow = sort, saveSort = {},
+            locationEnabled = { false },
+        )
+        vm2.newSiteHere().join()
+        assertEquals(LOCATION_OFF, vm2.message.value)
+        assertEquals(false, asked)
+    }
+
     @Test fun newSiteHere_withGps_confirm_createsPendingSiteAndUploads() = runTest {
         fix = Fix(GeoPoint(48.1, 11.5), 6f)
         address = "Weg 3, Ulm"

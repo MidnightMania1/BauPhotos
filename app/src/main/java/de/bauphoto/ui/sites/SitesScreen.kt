@@ -81,6 +81,7 @@ import de.bauphoto.sync.Work
 import de.bauphoto.ui.capture.MAX_RADIUS_M
 import de.bauphoto.ui.capture.NewSiteDialog
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -105,6 +106,7 @@ fun sitesViewModel(): SitesViewModel {
             enqueueSync = { Work.enqueueSync(app) },
             sortFlow = c.settings.siteSort.map { name -> SiteSort.entries.firstOrNull { it.name == name } ?: SiteSort.NAME_ASC },
             saveSort = { c.settings.setSiteSort(it.name) },
+            locationEnabled = { c.location.isEnabled() },
         )
     }
 }
@@ -112,11 +114,12 @@ fun sitesViewModel(): SitesViewModel {
 /** Shows [SitesViewModel.message] once as a snackbar. */
 @Composable
 private fun MessageSnackbar(vm: SitesViewModel, host: SnackbarHostState) {
-    val msg by vm.message.collectAsStateWithLifecycle()
-    LaunchedEffect(msg) {
-        val m = msg ?: return@LaunchedEffect
-        vm.message.value = null
-        host.showSnackbar(m)
+    // Collect instead of keying on the value: clearing the message must not cancel the snackbar that shows it.
+    LaunchedEffect(vm) {
+        vm.message.filterNotNull().collect { m ->
+            vm.message.value = null
+            host.showSnackbar(m)
+        }
     }
 }
 
