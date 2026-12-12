@@ -1,5 +1,6 @@
 package de.bauphoto.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -17,6 +18,8 @@ data class Site(
     val driveId: String?,
     val folderItemId: String?,
     val pendingCreate: Boolean,
+    /** Last photo/video for this site (OneDrive folder change or local upload); 0 = never. Added in DB version 2. */
+    @ColumnInfo(defaultValue = "0") val lastUsedAt: Long = 0,
 )
 
 enum class MediaType { PHOTO, VIDEO }
