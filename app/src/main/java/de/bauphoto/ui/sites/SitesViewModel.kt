@@ -39,7 +39,7 @@ import java.time.Clock
 import java.time.LocalDate
 import java.time.LocalDateTime
 
-const val NO_GPS = "Kein GPS-Standort – bitte erneut versuchen"
+const val NO_GPS = "Kein Standort gefunden – bitte draußen erneut versuchen oder WLAN-Ortung einschalten"
 
 sealed interface FilesState {
     data object Loading : FilesState
@@ -78,8 +78,17 @@ class SitesViewModel(
     fun setSort(s: SiteSort) = viewModelScope.launch { saveSort(s) }
     fun refresh() = enqueueSync()
 
+    /** True while waiting for a location fix (a GPS cold start can take ~30 s); the screen shows it. */
+    val locating = MutableStateFlow(false)
+
+    private suspend fun locateShowingProgress(): GeoPoint? {
+        locating.value = true
+        try { return locate()?.point } finally { locating.value = false }
+    }
+
     fun newSiteHere(): Job = viewModelScope.launch {
-        val point = locate()?.point ?: run { message.value = NO_GPS; return@launch }
+        if (locating.value) return@launch // already looking – ignore repeated taps
+        val point = locateShowingProgress() ?: run { message.value = NO_GPS; return@launch }
         newSitePoint = point
         newSite.value = CaptureUi.NewSite(
             mediaId = 0,
@@ -102,7 +111,7 @@ class SitesViewModel(
     fun cancelNewSite() { newSite.value = null; newSitePoint = null }
 
     fun editSite(siteId: String, name: String, radiusM: Int, useCurrentLocation: Boolean): Job = viewModelScope.launch {
-        val center = if (useCurrentLocation) locate()?.point ?: run { message.value = NO_GPS; return@launch } else null
+        val center = if (useCurrentLocation) locateShowingProgress() ?: run { message.value = NO_GPS; return@launch } else null
         message.value = try {
             repo.updateSite(siteId, name, radiusM, center)
             "Gespeichert"

@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -37,6 +38,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -97,7 +99,7 @@ fun sitesViewModel(): SitesViewModel {
         val c = app.container
         SitesViewModel(
             repo = c.siteRepo, siteDao = c.db.siteDao(), media = c.db.mediaDao(), mediaDir = c.mediaDir,
-            locate = { c.location.currentFix() }, address = c.address,
+            locate = { c.location.currentFix(timeoutMs = 30_000) }, address = c.address, // user waits actively here
             userName = { c.settings.userName.first() },
             enqueueUpload = { Work.enqueueUpload(app, c.settings.wifiOnlyVideos.first()) },
             enqueueSync = { Work.enqueueSync(app) },
@@ -125,6 +127,7 @@ fun SitesScreen(onOpen: (String) -> Unit) {
     val query by vm.query.collectAsStateWithLifecycle()
     val sort by vm.sort.collectAsStateWithLifecycle()
     val newSite by vm.newSite.collectAsStateWithLifecycle()
+    val locating by vm.locating.collectAsStateWithLifecycle()
     val host = remember { SnackbarHostState() }
     MessageSnackbar(vm, host)
     var sortOpen by remember { mutableStateOf(false) }
@@ -135,8 +138,11 @@ fun SitesScreen(onOpen: (String) -> Unit) {
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = { vm.newSiteHere() },
-                icon = { Icon(Icons.Filled.AddLocationAlt, contentDescription = null) },
-                text = { Text("Neue Baustelle hier") },
+                icon = {
+                    if (locating) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    else Icon(Icons.Filled.AddLocationAlt, contentDescription = null)
+                },
+                text = { Text(if (locating) "Standort wird ermittelt …" else "Neue Baustelle hier") },
             )
         },
     ) { pad ->
@@ -211,6 +217,7 @@ fun SiteDetailScreen(siteId: String, onBack: () -> Unit) {
     val site by remember(siteId) { ctx.container.db.siteDao().observeAll().map { all -> all.firstOrNull { it.id == siteId } } }
         .collectAsState(initial = null)
     val files by vm.files.collectAsStateWithLifecycle()
+    val locating by vm.locating.collectAsStateWithLifecycle()
     val host = remember { SnackbarHostState() }
     MessageSnackbar(vm, host)
     var editing by remember { mutableStateOf(false) }
@@ -233,6 +240,7 @@ fun SiteDetailScreen(siteId: String, onBack: () -> Unit) {
             s.address?.let { Text(it) }
             Text("Radius ${s.radiusM} m · angelegt von ${s.createdBy} am ${date(s.createdAt)} · zuletzt benutzt ${date(s.lastUsed)}")
             if (s.pendingCreate) Text("Noch nicht in OneDrive – wird beim nächsten Upload angelegt.", color = MaterialTheme.colorScheme.tertiary)
+            if (locating) Text("Standort wird ermittelt …", color = MaterialTheme.colorScheme.tertiary)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { editing = true }) {
                     Icon(Icons.Filled.Edit, contentDescription = null); Text("  Bearbeiten")

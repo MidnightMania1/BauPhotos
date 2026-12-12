@@ -98,7 +98,28 @@ class SitesViewModelTest {
     @Test fun newSiteHere_withoutGps_showsMessage() = runTest {
         vm.newSiteHere().join()
         assertNull(vm.newSite.value)
-        assertEquals("Kein GPS-Standort – bitte erneut versuchen", vm.message.value)
+        assertEquals(NO_GPS, vm.message.value)
+    }
+
+    @Test fun noGpsMessage_explainsWhatToDo() {
+        assertTrue(NO_GPS.contains("draußen") && NO_GPS.contains("WLAN"))
+    }
+
+    @Test fun newSiteHere_showsLocatingWhileWaitingForGps() = runTest {
+        val gate = kotlinx.coroutines.CompletableDeferred<Fix?>()
+        val vm2 = SitesViewModel(
+            repo = SiteRepository(graph, db.siteDao(), { RootFolder("d", "root", "B") }),
+            siteDao = db.siteDao(), media = db.mediaDao(), mediaDir = mediaDir,
+            locate = { gate.await() }, address = { null }, userName = { "Florian" },
+            enqueueUpload = {}, enqueueSync = {}, sortFlow = sort, saveSort = {},
+        )
+        val job = vm2.newSiteHere()
+        assertTrue(vm2.locating.value)
+        vm2.newSiteHere() // second tap while locating is ignored
+        gate.complete(Fix(GeoPoint(48.1, 11.5), 5f))
+        job.join()
+        assertEquals(false, vm2.locating.value)
+        assertTrue(vm2.newSite.value != null)
     }
 
     @Test fun newSiteHere_withGps_confirm_createsPendingSiteAndUploads() = runTest {
@@ -120,7 +141,7 @@ class SitesViewModelTest {
         db.siteDao().upsert(testSite("s", pending = true))
         vm.editSite("s", "Neu", 300, useCurrentLocation = true).join()
         assertEquals("Site s", db.siteDao().byId("s")!!.name)
-        assertEquals("Kein GPS-Standort – bitte erneut versuchen", vm.message.value)
+        assertEquals(NO_GPS, vm.message.value)
     }
 
     @Test fun editSite_pending_savesAndConfirms() = runTest {
