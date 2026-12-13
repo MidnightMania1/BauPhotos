@@ -17,6 +17,7 @@
 - **Nachfrage bei Unklarheit:** Liegen mehrere Baustellen nah beieinander, fragt die App, welche gemeint ist.
 - **Auch ohne Netz:** Aufnahmen werden auf dem Handy gesammelt und hochgeladen, sobald wieder Internet da ist.
 - **Eigener Text im Dateinamen (optional):** z.B. „Bewehrung Decke OG“.
+- **Baustellen-Übersicht:** alle Baustellen suchen, sortieren, bearbeiten, Fotos ansehen und Bilder aus der Galerie hochladen.
 
 ## Was du brauchst
 
@@ -26,7 +27,7 @@
 
 ## Installieren
 
-1. Öffne auf dem Handy den Download-Link zur App (`BauPhoto-1.0.apk`), den du von deinem Ansprechpartner bekommst.
+1. Öffne auf dem Handy den Download-Link zur App (`BauPhoto-1.1.apk`), den du von deinem Ansprechpartner bekommst.
 2. Android fragt, ob die App aus dieser Quelle installiert werden darf → **Zulassen** (einmalig für den Browser bzw. die Datei-App).
 3. **Installieren** antippen.
 
@@ -55,10 +56,18 @@ Je nach Situation fragt die App nach:
 | **Kein GPS – Baustelle wählen** | Der Standort war nicht verfügbar – Baustelle aus der Liste wählen. |
 | **Text zum Dateinamen** | Nur wenn in den Einstellungen eingeschaltet. Leer lassen oder *Ohne Text* geht auch. |
 
-*Später* schließt einen Dialog – die Aufnahme bleibt gespeichert und kann in der Warteschlange zugeordnet werden.
+*Später* schließt einen Dialog – die Aufnahme bleibt gespeichert und kann unter *Uploads* zugeordnet werden.
 
-**Warteschlange** – zeigt alles, was noch nicht hochgeladen ist. Einträge mit *Wartet auf Baustelle* oder *Fehler*
+**Uploads** – zeigt alles, was noch nicht hochgeladen ist. Einträge mit *Wartet auf Baustelle* oder *Fehler*
 antippen, um sie (neu) zuzuordnen. **Jetzt hochladen** startet den Upload sofort.
+
+**Baustellen** – alle Baustellen-Ordner mit Adresse, Radius und wer sie wann angelegt hat.
+- **Suchen:** ein Teil des Namens oder der Adresse reicht (z.B. „haupt“ findet „Hauptstr 12“).
+- **Sortieren:** nach Name, Erstelldatum oder zuletzt benutzt.
+- **Neue Baustelle:** an deinem aktuellen Standort oder an einer eingegebenen Adresse anlegen.
+- **Baustelle antippen:** Fotos und Videos ansehen (zum Vergrößern mit zwei Fingern ziehen),
+  *Bearbeiten* (Name, Radius, Standort auf aktuelle Position) und *Bilder hochladen* aus der Galerie.
+- **Aktualisieren** (Pfeil oben rechts) holt Baustellen, die Kollegen angelegt haben.
 
 **Einstellungen**
 - *Videos nur über WLAN hochladen* – spart mobiles Datenvolumen; Fotos gehen trotzdem sofort raus.
@@ -85,17 +94,17 @@ Baustellen/
 Einfach in OneDrive in den richtigen Ordner verschieben. Passiert es öfter, war der GPS-Empfang schlecht
 (z.B. im Gebäude) – kurz draußen warten, bis der Standort genau ist.
 
-**In der Warteschlange steht „Bitte in den Einstellungen neu anmelden“.**
+**Unter *Uploads* steht „Bitte in den Einstellungen neu anmelden“.**
 Einstellungen → Abmelden → wieder anmelden. Danach *Jetzt hochladen*.
 
-**In der Warteschlange steht „Keine Schreibrechte“.**
+**Unter *Uploads* steht „Keine Schreibrechte“.**
 Du hast nur Leserechte auf den Baustellen-Ordner. Bitte deinen Ansprechpartner, dich mit **Bearbeiten erlauben** einzuladen.
 
 **Die Uploads hängen.**
 Prüfe die Internetverbindung. Ist *Videos nur über WLAN* an, warten Videos auf ein WLAN.
 
 **Was passiert beim Deinstallieren?**
-Noch nicht hochgeladene Aufnahmen gehen verloren. Vorher die Warteschlange leeren (*Jetzt hochladen*).
+Noch nicht hochgeladene Aufnahmen gehen verloren. Vorher unter *Uploads* alles hochladen (*Jetzt hochladen*).
 
 ## Datenschutz
 
