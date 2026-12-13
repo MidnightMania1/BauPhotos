@@ -107,11 +107,35 @@ class OkHttpGraphApiTest {
         server.enqueue(json("""{"value":[{"id":"v","name":"b.mp4","size":5000,"webUrl":"https://onedrive/v","file":{"mimeType":"video/mp4"}}]}"""))
         assertEquals(
             listOf(
-                RemoteFile("p", "a.jpg", 1000, isVideo = false, webUrl = "https://onedrive/p"),
-                RemoteFile("v", "b.mp4", 5000, isVideo = true, webUrl = "https://onedrive/v"),
+                RemoteFile("p", "a.jpg", 1000, mimeType = "image/jpeg"),
+                RemoteFile("v", "b.mp4", 5000, mimeType = "video/mp4"),
             ),
-            api.listFiles("d", "f"),
+            api.listFiles("d", "f").also { assertEquals(listOf(false, true), it.map { f -> f.isVideo }) },
         )
+        assertTrue(server.takeRequest().path!!.contains("select=id,name,size,file"))
+    }
+
+    @Test fun download_followsRedirectWithoutAuth_writesFile() = runTest {
+        val cdn = MockWebServer().apply { start() }
+        try {
+            cdn.enqueue(MockResponse().setBody("video-bytes"))
+            server.enqueue(MockResponse().setResponseCode(302).setHeader("Location", cdn.url("/dl?sig=x")))
+            val target = File.createTempFile("dl-", ".mp4").apply { deleteOnExit() }
+            api.download("d", "i", target)
+            assertEquals("video-bytes", target.readText())
+            assertEquals("/v1.0/drives/d/items/i/content", server.takeRequest().path)
+            assertNull(cdn.takeRequest().getHeader("Authorization"))
+        } finally {
+            cdn.shutdown()
+        }
+    }
+
+    @Test fun download_error_leavesNoFile() = runTest {
+        server.enqueue(MockResponse().setResponseCode(403))
+        val target = File.createTempFile("dl-", ".jpg")
+        target.delete()
+        runCatching { api.download("d", "i", target) }
+        assertTrue(!target.exists())
     }
 
     @Test fun thumbnail_returnsBytes_and404Null() = runTest {

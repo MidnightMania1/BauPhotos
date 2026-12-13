@@ -17,6 +17,7 @@ import de.bauphoto.graph.GraphApi
 import de.bauphoto.graph.RemoteFile
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.io.File
 import java.time.Clock
 import java.util.UUID
 
@@ -111,4 +112,7 @@ class SiteRepository(
 
     suspend fun thumbnail(site: Site, file: RemoteFile): ByteArray? =
         site.driveId?.let { graph.thumbnail(it, file.id) }
+
+    suspend fun download(site: Site, file: RemoteFile, target: File) =
+        graph.download(site.driveId ?: throw IllegalStateException("Baustelle noch nicht in OneDrive"), file.id, target)
 }

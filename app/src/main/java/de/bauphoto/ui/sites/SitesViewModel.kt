@@ -1,5 +1,6 @@
 package de.bauphoto.ui.sites
 
+import android.util.LruCache
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import de.bauphoto.data.DEFAULT_RADIUS_M
@@ -15,6 +16,7 @@ import de.bauphoto.domain.fallbackSiteName
 import de.bauphoto.domain.mediaFileName
 import de.bauphoto.domain.nearbySites
 import de.bauphoto.domain.userTag
+import de.bauphoto.graph.GraphNotFound
 import de.bauphoto.graph.GraphPermanentError
 import de.bauphoto.graph.RemoteFile
 import de.bauphoto.location.AddressSource
@@ -41,6 +43,12 @@ import java.time.LocalDateTime
 
 const val LOCATION_OFF = "Standort ist ausgeschaltet – bitte in den Schnelleinstellungen einschalten"
 const val NO_GPS = "Kein Standort gefunden – bitte draußen erneut versuchen oder WLAN-Ortung einschalten"
+const val OPEN_FAILED = "Öffnen braucht Internet"
+
+/** A downloaded file the screen hands to the phone's viewer. */
+data class Opened(val file: File, val mimeType: String)
+
+private const val THUMB_CACHE_BYTES = 8 * 1024 * 1024
 
 sealed interface FilesState {
     data object Loading : FilesState
@@ -53,6 +61,8 @@ class SitesViewModel(
     private val siteDao: SiteDao,
     private val media: MediaDao,
     private val mediaDir: File,
+    /** Holds only the file opened last (cleared before each download). */
+    private val viewDir: File,
     private val locate: suspend () -> Fix?,
     private val address: AddressSource,
     private val userName: suspend () -> String,
@@ -137,7 +147,44 @@ class SitesViewModel(
         }
     }
 
-    suspend fun thumbnail(site: Site, file: RemoteFile): ByteArray? = runCatching { repo.thumbnail(site, file) }.getOrNull()
+    /** Keeps previews while scrolling and revisiting; an empty array marks "OneDrive has none". Failures aren't cached. */
+    private val thumbs = object : LruCache<String, ByteArray>(THUMB_CACHE_BYTES) {
+        override fun sizeOf(key: String, value: ByteArray) = maxOf(1, value.size)
+    }
+
+    suspend fun thumbnail(site: Site, file: RemoteFile): ByteArray? {
+        thumbs.get(file.id)?.let { return it.takeIf { b -> b.isNotEmpty() } }
+        val bytes = try { repo.thumbnail(site, file) } catch (e: CancellationException) { throw e } catch (e: Exception) { return null }
+        thumbs.put(file.id, bytes ?: ByteArray(0))
+        return bytes
+    }
+
+    /** File id currently downloading for viewing (spinner on its tile). */
+    val opening = MutableStateFlow<String?>(null)
+    /** Set when a download finished; the screen opens it and clears this. */
+    val toOpen = MutableStateFlow<Opened?>(null)
+
+    fun openFile(site: Site, file: RemoteFile): Job = viewModelScope.launch {
+        if (opening.value != null) return@launch // one download at a time
+        opening.value = file.id
+        try {
+            // OneDrive names never contain path separators, but don't trust them for a local path.
+            val name = file.name.takeIf { it.isNotBlank() && '/' !in it && '\\' !in it && it != ".." } ?: "datei"
+            val target = withContext(Dispatchers.IO) { viewDir.deleteRecursively(); viewDir.mkdirs(); File(viewDir, name) }
+            repo.download(site, file, target)
+            toOpen.value = Opened(target, file.mimeType ?: "*/*")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            message.value = when (e) {
+                is GraphNotFound -> "Datei ist nicht mehr in OneDrive"
+                is GraphPermanentError -> errorText(e)
+                else -> OPEN_FAILED
+            }
+        } finally {
+            opening.value = null
+        }
+    }
 
     /** Copies picked gallery files into the app and queues them for this site (uploads also work offline later). */
     fun importMedia(siteId: String, picked: List<Pair<String, () -> InputStream>>): Job = viewModelScope.launch {

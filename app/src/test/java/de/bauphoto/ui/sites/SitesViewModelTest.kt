@@ -7,6 +7,7 @@ import de.bauphoto.data.MediaType
 import de.bauphoto.data.RootFolder
 import de.bauphoto.data.testSite
 import de.bauphoto.domain.GeoPoint
+import de.bauphoto.graph.RemoteFile
 import de.bauphoto.location.Fix
 import de.bauphoto.sync.SiteRepository
 import de.bauphoto.testutil.FakeGraphApi
@@ -47,6 +48,7 @@ class SitesViewModelTest {
     private var enqueued = 0
     private val sort = MutableStateFlow(SiteSort.NAME_ASC)
     private lateinit var mediaDir: File
+    private lateinit var viewDir: File
 
     @Before fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
@@ -54,9 +56,10 @@ class SitesViewModelTest {
             .allowMainThreadQueries().build()
         graph = FakeGraphApi()
         mediaDir = tmp.newFolder("media")
+        viewDir = File(tmp.root, "view")
         vm = SitesViewModel(
             repo = SiteRepository(graph, db.siteDao(), { RootFolder("d", "root", "B") }),
-            siteDao = db.siteDao(), media = db.mediaDao(), mediaDir = mediaDir,
+            siteDao = db.siteDao(), media = db.mediaDao(), mediaDir = mediaDir, viewDir = viewDir,
             locate = { fix }, address = { address }, userName = { "Florian" },
             enqueueUpload = { enqueued++ }, enqueueSync = {},
             sortFlow = sort, saveSort = { sort.value = it },
@@ -109,7 +112,7 @@ class SitesViewModelTest {
         val gate = kotlinx.coroutines.CompletableDeferred<Fix?>()
         val vm2 = SitesViewModel(
             repo = SiteRepository(graph, db.siteDao(), { RootFolder("d", "root", "B") }),
-            siteDao = db.siteDao(), media = db.mediaDao(), mediaDir = mediaDir,
+            siteDao = db.siteDao(), media = db.mediaDao(), mediaDir = mediaDir, viewDir = viewDir,
             locate = { gate.await() }, address = { null }, userName = { "Florian" },
             enqueueUpload = {}, enqueueSync = {}, sortFlow = sort, saveSort = {},
         )
@@ -126,7 +129,7 @@ class SitesViewModelTest {
         var asked = false
         val vm2 = SitesViewModel(
             repo = SiteRepository(graph, db.siteDao(), { RootFolder("d", "root", "B") }),
-            siteDao = db.siteDao(), media = db.mediaDao(), mediaDir = mediaDir,
+            siteDao = db.siteDao(), media = db.mediaDao(), mediaDir = mediaDir, viewDir = viewDir,
             locate = { asked = true; null }, address = { null }, userName = { "Florian" },
             enqueueUpload = {}, enqueueSync = {}, sortFlow = sort, saveSort = {},
             locationEnabled = { false },
@@ -166,5 +169,35 @@ class SitesViewModelTest {
         assertEquals("Neu", s.name)
         assertEquals(49.0, s.lat, 0.0)
         assertEquals("Gespeichert", vm.message.value)
+    }
+
+    @Test fun openFile_downloadsIntoEmptiedViewDir() = runTest {
+        val site = testSite("s")
+        graph.files["f-s" to "a.jpg"] = "photo".toByteArray()
+        viewDir.mkdirs(); File(viewDir, "old.mp4").writeText("old")
+        vm.openFile(site, RemoteFile("f-s/a.jpg", "a.jpg", 5, "image/jpeg")).join()
+        val opened = vm.toOpen.value!!
+        assertEquals("photo", opened.file.readText())
+        assertEquals("image/jpeg", opened.mimeType)
+        assertEquals(listOf(opened.file), viewDir.listFiles()!!.toList())
+        assertNull(vm.opening.value)
+    }
+
+    @Test fun openFile_offline_showsMessageAndLeavesNothing() = runTest {
+        graph.failDownload = true
+        vm.openFile(testSite("s"), RemoteFile("f-s/a.jpg", "a.jpg", 5, "image/jpeg")).join()
+        assertNull(vm.toOpen.value)
+        assertEquals(OPEN_FAILED, vm.message.value)
+        assertTrue(viewDir.listFiles().orEmpty().isEmpty())
+        assertNull(vm.opening.value)
+    }
+
+    @Test fun thumbnail_isCached_includingMissingOnes() = runTest {
+        val site = testSite("s")
+        val photo = RemoteFile("f-s/a.jpg", "a.jpg", 5, "image/jpeg")
+        val video = RemoteFile("f-s/b.mp4", "b.mp4", 5, "video/mp4")
+        repeat(2) { vm.thumbnail(site, photo); vm.thumbnail(site, video) }
+        assertEquals(listOf<Byte>(1, 2, 3), vm.thumbnail(site, photo)!!.toList())
+        assertEquals(2, graph.thumbnailCalls)
     }
 }

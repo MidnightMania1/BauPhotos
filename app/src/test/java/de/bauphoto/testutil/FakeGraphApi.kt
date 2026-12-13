@@ -134,10 +134,21 @@ class FakeGraphApi : GraphApi {
     override suspend fun listFiles(driveId: String, folderId: String): List<RemoteFile> {
         if (folderId !in folders) throw GraphNotFound()
         return files.entries.filter { it.key.first == folderId && it.key.second != "_baustelle.json" }.map { (k, v) ->
-            RemoteFile("$folderId/${k.second}", k.second, v.size.toLong(), k.second.endsWith(".mp4"), "https://onedrive/${k.second}")
+            RemoteFile("$folderId/${k.second}", k.second, v.size.toLong(), if (k.second.endsWith(".mp4")) "video/mp4" else "image/jpeg")
         }
     }
 
-    override suspend fun thumbnail(driveId: String, itemId: String): ByteArray? =
-        if (itemId.endsWith(".jpg")) byteArrayOf(1, 2, 3) else null
+    var thumbnailCalls = 0
+    var failDownload = false
+    override suspend fun thumbnail(driveId: String, itemId: String): ByteArray? {
+        thumbnailCalls++
+        return if (itemId.endsWith(".jpg")) byteArrayOf(1, 2, 3) else null
+    }
+
+    /** Item ids from [listFiles] are "folderId/name". */
+    override suspend fun download(driveId: String, itemId: String, target: File) {
+        if (failDownload) throw IOException("offline")
+        val bytes = files[itemId.substringBefore('/') to itemId.substringAfter('/')] ?: throw GraphNotFound()
+        target.writeBytes(bytes)
+    }
 }

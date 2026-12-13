@@ -1,9 +1,9 @@
 package de.bauphoto.ui.sites
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -72,6 +72,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import de.bauphoto.container
@@ -85,6 +86,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -100,6 +102,7 @@ fun sitesViewModel(): SitesViewModel {
         val c = app.container
         SitesViewModel(
             repo = c.siteRepo, siteDao = c.db.siteDao(), media = c.db.mediaDao(), mediaDir = c.mediaDir,
+            viewDir = File(app.cacheDir, "view"),
             locate = { c.location.currentFix(timeoutMs = 30_000) }, address = c.address, // user waits actively here
             userName = { c.settings.userName.first() },
             enqueueUpload = { Work.enqueueUpload(app, c.settings.wifiOnlyVideos.first()) },
@@ -225,6 +228,15 @@ fun SiteDetailScreen(siteId: String, onBack: () -> Unit) {
     MessageSnackbar(vm, host)
     var editing by remember { mutableStateOf(false) }
     LaunchedEffect(siteId, site?.folderItemId) { vm.loadFiles(siteId) }
+    val opening by vm.opening.collectAsStateWithLifecycle()
+    LaunchedEffect(vm) {
+        vm.toOpen.filterNotNull().collect { o ->
+            vm.toOpen.value = null
+            val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", o.file)
+            val view = Intent(Intent.ACTION_VIEW).setDataAndType(uri, o.mimeType).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            try { ctx.startActivity(view) } catch (_: ActivityNotFoundException) { vm.message.value = "Keine App zum Anzeigen gefunden" }
+        }
+    }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(50)) { uris ->
         if (uris.isNotEmpty()) {
@@ -265,9 +277,7 @@ fun SiteDetailScreen(siteId: String, onBack: () -> Unit) {
                     LazyVerticalGrid(GridCells.Adaptive(104.dp), Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                         items(f.files, key = { it.id }) { file ->
-                            Thumb(vm, s, file) {
-                                file.webUrl?.let { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) }
-                            }
+                            Thumb(vm, s, file, loading = opening == file.id) { vm.openFile(s, file) }
                         }
                     }
                 }
@@ -284,7 +294,7 @@ fun SiteDetailScreen(siteId: String, onBack: () -> Unit) {
 }
 
 @Composable
-private fun Thumb(vm: SitesViewModel, site: Site, file: RemoteFile, onClick: () -> Unit) {
+private fun Thumb(vm: SitesViewModel, site: Site, file: RemoteFile, loading: Boolean, onClick: () -> Unit) {
     val bmp by produceState<Bitmap?>(null, file.id) {
         value = vm.thumbnail(site, file)?.let { bytes -> withContext(Dispatchers.Default) { BitmapFactory.decodeByteArray(bytes, 0, bytes.size) } }
     }
@@ -295,6 +305,7 @@ private fun Thumb(vm: SitesViewModel, site: Site, file: RemoteFile, onClick: () 
         bmp?.let { Image(it.asImageBitmap(), contentDescription = file.name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize()) }
             ?: Icon(if (file.isVideo) Icons.Filled.Videocam else Icons.Filled.Image, contentDescription = file.name)
         if (file.isVideo && bmp != null) Icon(Icons.Filled.Videocam, contentDescription = "Video", modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp))
+        if (loading) CircularProgressIndicator()
     }
 }
 

@@ -20,6 +20,8 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
+import okio.buffer
+import okio.sink
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
@@ -196,7 +198,10 @@ class OkHttpGraphApi(
     }
 
     override suspend fun listFiles(driveId: String, folderId: String): List<RemoteFile> =
-        getAll(items(driveId).addPathSegment(folderId).addPathSegment("children").addQueryParameter("\$top", "200").build())
+        getAll(
+            items(driveId).addPathSegment(folderId).addPathSegment("children")
+                .addQueryParameter("\$top", "200").addEncodedQueryParameter("\$select", "id,name,size,file").build(),
+        )
             .mapNotNull { o ->
                 val file = o.obj("file") ?: return@mapNotNull null
                 val name = o.str("name") ?: return@mapNotNull null
@@ -205,8 +210,7 @@ class OkHttpGraphApi(
                     id = o.str("id") ?: return@mapNotNull null,
                     name = name,
                     size = o["size"]?.jsonPrimitive?.longOrNull ?: 0,
-                    isVideo = file.str("mimeType")?.startsWith("video/") == true,
-                    webUrl = o.str("webUrl"),
+                    mimeType = file.str("mimeType"),
                 )
             }
 
@@ -219,6 +223,20 @@ class OkHttpGraphApi(
                 val src = r.requireOk().body!!.source()
                 if (src.request(MAX_THUMB_BYTES + 1)) null else src.readByteArray()
             }
+        }
+    }
+
+    override suspend fun download(driveId: String, itemId: String, target: File) {
+        // OkHttp follows the redirect to the pre-signed download URL and drops the token for that host.
+        val url = items(driveId).addPathSegment(itemId).addPathSegment("content").build()
+        try {
+            call(authed(Request.Builder().url(url))) { r ->
+                val src = r.requireOk().body!!.source()
+                target.sink().buffer().use { it.writeAll(src) }
+            }
+        } catch (e: Throwable) {
+            target.delete()
+            throw e
         }
     }
 

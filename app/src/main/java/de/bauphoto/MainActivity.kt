@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.CloudUpload
-import androidx.compose.material.icons.filled.Construction
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -19,7 +18,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.res.painterResource
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -34,13 +35,13 @@ import de.bauphoto.ui.theme.BauPhotoTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 
-private data class Tab(val route: String, val label: String, val icon: ImageVector)
+private data class Tab(val route: String, val label: String, val icon: @Composable () -> Painter)
 
 private val tabs = listOf(
-    Tab("capture", "Aufnahme", Icons.Filled.CameraAlt),
-    Tab("queue", "Warteschlange", Icons.Filled.CloudUpload),
-    Tab("sites", "Baustellen", Icons.Filled.Construction),
-    Tab("settings", "Einstellungen", Icons.Filled.Settings),
+    Tab("capture", "Aufnahme") { rememberVectorPainter(Icons.Filled.CameraAlt) },
+    Tab("queue", "Uploads") { rememberVectorPainter(Icons.Filled.CloudUpload) },
+    Tab("sites", "Baustellen") { painterResource(R.drawable.ic_tab_roadworks) },
+    Tab("settings", "Einstellungen") { rememberVectorPainter(Icons.Filled.Settings) },
 )
 
 class MainActivity : ComponentActivity() {
@@ -74,8 +75,8 @@ private fun App(start: String) {
                     selected = current?.destination?.route == t.route ||
                         (t.route == "sites" && current?.destination?.route == "site/{id}"),
                     onClick = { go(t.route) },
-                    icon = { Icon(t.icon, contentDescription = t.label) },
-                    label = { Text(t.label) },
+                    icon = { Icon(t.icon(), contentDescription = t.label) },
+                    label = { Text(t.label, maxLines = 1) },
                 )
             }
         }
