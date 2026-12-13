@@ -1,5 +1,6 @@
 package de.bauphoto.ui.capture
 
+import de.bauphoto.data.MAX_SITE_RADIUS_M
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
@@ -113,7 +114,7 @@ fun NewSiteDialog(
                     label = { Text("Name / Ordner") },
                 )
                 Text("Radius: ${radius.roundToInt()} m")
-                Slider(value = radius, onValueChange = { radius = (it / 10).roundToInt() * 10f }, valueRange = 50f..MAX_RADIUS_M.toFloat())
+                Slider(value = radius, onValueChange = { radius = (it / 10).roundToInt() * 10f }, valueRange = 50f..MAX_SITE_RADIUS_M.toFloat())
                 if (overlaps.isNotEmpty()) {
                     Text("Überschneidet sich mit: ${overlaps.joinToString()}", color = MaterialTheme.colorScheme.tertiary)
                 }

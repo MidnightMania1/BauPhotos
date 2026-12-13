@@ -61,7 +61,7 @@ class OkHttpGraphApi(
         if (code == 401) throw GraphPermanentError("Bitte in den Einstellungen neu anmelden")
         if (code == 403) throw GraphPermanentError("Keine Schreibrechte für den Baustellen-Ordner")
         if (code == 400) throw GraphPermanentError("OneDrive hat die Anfrage abgelehnt (z.B. ungültiger Name)")
-        if (code == 409) throw GraphPermanentError("Ein Ordner mit diesem Namen existiert bereits")
+        if (code == 409) throw GraphPermanentError("Dieser Name existiert in OneDrive bereits")
         if (!isSuccessful) throw IOException("Graph HTTP $code")
         return this
     }

@@ -102,9 +102,9 @@ class OkHttpGraphApiTest {
         server.enqueue(json("""{"value":[
             {"id":"sub","name":"Unterordner","folder":{}},
             {"id":"j","name":"_baustelle.json","size":200,"file":{"mimeType":"application/json"}},
-            {"id":"p","name":"a.jpg","size":1000,"webUrl":"https://onedrive/p","file":{"mimeType":"image/jpeg"}}
+            {"id":"p","name":"a.jpg","size":1000,"file":{"mimeType":"image/jpeg"}}
         ],"@odata.nextLink":"$next"}"""))
-        server.enqueue(json("""{"value":[{"id":"v","name":"b.mp4","size":5000,"webUrl":"https://onedrive/v","file":{"mimeType":"video/mp4"}}]}"""))
+        server.enqueue(json("""{"value":[{"id":"v","name":"b.mp4","size":5000,"file":{"mimeType":"video/mp4"}}]}"""))
         assertEquals(
             listOf(
                 RemoteFile("p", "a.jpg", 1000, mimeType = "image/jpeg"),

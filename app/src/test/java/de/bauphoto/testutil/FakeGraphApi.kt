@@ -126,7 +126,7 @@ class FakeGraphApi : GraphApi {
     override suspend fun renameItem(driveId: String, itemId: String, newName: String): DriveItemRef {
         renameCalls++
         val f = folders[itemId] ?: throw GraphNotFound()
-        if (childNames(f.parentId).any { it == newName }) throw GraphPermanentError("Ein Ordner mit diesem Namen existiert bereits")
+        if (childNames(f.parentId).any { it == newName }) throw GraphPermanentError("Dieser Name existiert in OneDrive bereits")
         folders[itemId] = f.copy(name = newName)
         return DriveItemRef(driveId, itemId, newName)
     }

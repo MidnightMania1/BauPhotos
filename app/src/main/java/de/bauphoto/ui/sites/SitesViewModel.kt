@@ -10,7 +10,6 @@ import de.bauphoto.data.MediaStatus
 import de.bauphoto.data.MediaType
 import de.bauphoto.data.Site
 import de.bauphoto.data.SiteDao
-import de.bauphoto.data.toCandidate
 import de.bauphoto.domain.GeoPoint
 import de.bauphoto.domain.fallbackSiteName
 import de.bauphoto.domain.mediaFileName
@@ -23,15 +22,17 @@ import de.bauphoto.location.AddressSource
 import de.bauphoto.location.Fix
 import de.bauphoto.sync.SiteRepository
 import de.bauphoto.ui.capture.CaptureUi
-import de.bauphoto.ui.capture.MAX_RADIUS_M
+import de.bauphoto.data.MAX_SITE_RADIUS_M
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -81,6 +82,8 @@ class SitesViewModel(
     /** One-line feedback for a snackbar; cleared by the screen after showing it. */
     val message = MutableStateFlow<String?>(null)
 
+    fun site(id: String): Flow<Site?> = siteDao.observeAll().map { all -> all.firstOrNull { it.id == id } }
+
     /** Dialog state for "Neue Baustelle hier" (the capture dialog is reused, mediaId is unused = 0). */
     val newSite = MutableStateFlow<CaptureUi.NewSite?>(null)
     private var newSitePoint: GeoPoint? = null
@@ -108,14 +111,14 @@ class SitesViewModel(
             mediaId = 0,
             suggestedName = address.lookup(point) ?: fallbackSiteName(LocalDate.now(clock), point),
             radiusM = DEFAULT_RADIUS_M,
-            nearby = nearbySites(point, siteDao.all().map { it.toCandidate() }, MAX_RADIUS_M),
+            nearby = nearbySites(point, repo.candidates(), MAX_SITE_RADIUS_M),
         )
     }
 
     fun confirmNewSite(name: String, radiusM: Int): Job = viewModelScope.launch {
         val point = newSitePoint ?: return@launch
         if (name.isBlank()) return@launch
-        repo.createLocalSite(name.trim(), point, radiusM.coerceIn(1, MAX_RADIUS_M), address.lookup(point), userName())
+        repo.createLocalSite(name, point, radiusM, address.lookup(point), userName())
         newSite.value = null
         newSitePoint = null
         enqueueUpload() // the upload worker creates the folder and its _baustelle.json
@@ -143,11 +146,11 @@ class SitesViewModel(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            FilesState.Error(if (e is GraphPermanentError) errorText(e) else "Vorschau braucht Internet")
+            FilesState.Error(if (e is GraphPermanentError || e is GraphNotFound) errorText(e) else "Vorschau braucht Internet")
         }
     }
 
-    /** Keeps previews while scrolling and revisiting; an empty array marks "OneDrive has none". Failures aren't cached. */
+    /** Keeps previews while scrolling (per opened site); an empty array marks "OneDrive has none". Failures aren't cached. */
     private val thumbs = object : LruCache<String, ByteArray>(THUMB_CACHE_BYTES) {
         override fun sizeOf(key: String, value: ByteArray) = maxOf(1, value.size)
     }
@@ -187,7 +190,9 @@ class SitesViewModel(
     }
 
     /** Copies picked gallery files into the app and queues them for this site (uploads also work offline later). */
-    fun importMedia(siteId: String, picked: List<Pair<String, () -> InputStream>>): Job = viewModelScope.launch {
+    fun importMedia(siteId: String, picked: List<Pair<String, () -> InputStream>>): Job =
+        // NonCancellable: leaving the page mid-copy must not drop picks or leave half-copied files.
+        viewModelScope.launch(NonCancellable) {
         val tag = userTag(userName())
         var count = 0
         for ((mime, open) in picked) {
@@ -224,6 +229,7 @@ class SitesViewModel(
         }
 
     private fun errorText(e: Exception): String = when (e) {
+        is GraphNotFound -> "Ordner ist nicht mehr in OneDrive – bitte Baustellen aktualisieren"
         is GraphPermanentError, is IllegalArgumentException -> e.message ?: "Fehler"
         else -> "Keine Internetverbindung – bitte später erneut versuchen"
     }

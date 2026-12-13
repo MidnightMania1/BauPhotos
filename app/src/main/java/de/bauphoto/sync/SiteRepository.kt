@@ -51,8 +51,10 @@ class SiteRepository(
     }
 
     suspend fun createLocalSite(name: String, center: GeoPoint, radiusM: Int, address: String?, createdBy: String): Site {
+        require(name.isNotBlank()) { "Name darf nicht leer sein" }
         val site = Site(
-            id = UUID.randomUUID().toString(), name = name, lat = center.lat, lon = center.lon, radiusM = radiusM,
+            id = UUID.randomUUID().toString(), name = name.trim(), lat = center.lat, lon = center.lon,
+            radiusM = radiusM.coerceIn(1, MAX_SITE_RADIUS_M),
             address = address, createdBy = createdBy, createdAt = clock.millis(),
             driveId = null, folderItemId = null, pendingCreate = true,
         )
