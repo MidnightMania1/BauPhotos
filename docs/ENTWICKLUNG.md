@@ -87,6 +87,8 @@ Die Release-Version ist mit einem eigenen Schlüssel signiert und mit R8 verklei
 - Bauen: `./gradlew assembleRelease` → `%LOCALAPPDATA%\BauPhotoBuild\app\outputs\apk\release\app-release.apk`
 - Verteilen: APK per Link oder USB weitergeben; auf dem Handy „Installation aus unbekannten Quellen“ für die
   Datei-App erlauben. Für Updates `versionCode` in `app/build.gradle.kts` erhöhen.
+- Neue Version veröffentlichen: `versionCode`/`versionName` erhöhen, `CHANGELOG.md` ergänzen, auf `main` mergen,
+  dann `gh release create vX.Y BauPhoto-X.Y.apk --title "BauPhoto X.Y" --notes-file <Abschnitt aus CHANGELOG>`.
 - Teammitglieder brauchen **kein Azure-Konto** – nur ein Microsoft-Konto und Zugriff auf den geteilten Ordner.
 
 Datenschutzhinweise fürs Team: [PRIVACY.md](../PRIVACY.md)

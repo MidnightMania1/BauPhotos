@@ -6,6 +6,14 @@
 
 <p align="center">Fotos und Videos von der Baustelle – automatisch im richtigen OneDrive-Ordner.</p>
 
+<p align="center">
+  <a href="https://github.com/MidnightMania1/BauPhotos/releases/latest"><img src="https://img.shields.io/github/v/release/MidnightMania1/BauPhotos?label=Version" alt="Aktuelle Version"></a>
+  <img src="https://img.shields.io/badge/Android-8%2B-3DDC84?logo=android&logoColor=white" alt="Android 8+">
+  <a href="https://github.com/MidnightMania1/BauPhotos/releases/latest"><img src="https://img.shields.io/github/downloads/MidnightMania1/BauPhotos/total?label=Downloads" alt="Downloads"></a>
+</p>
+
+<p align="center"><a href="https://github.com/MidnightMania1/BauPhotos/releases/latest"><b>⬇ Aktuelle Version herunterladen</b></a></p>
+
 ---
 
 ## Was die App macht
@@ -27,7 +35,7 @@
 
 ## Installieren
 
-1. Öffne auf dem Handy den Download-Link zur App (`BauPhoto-1.1.apk`), den du von deinem Ansprechpartner bekommst.
+1. Öffne auf dem Handy die [Download-Seite](https://github.com/MidnightMania1/BauPhotos/releases/latest) und tippe unter „Assets“ auf die `.apk`-Datei.
 2. Android fragt, ob die App aus dieser Quelle installiert werden darf → **Zulassen** (einmalig für den Browser bzw. die Datei-App).
 3. **Installieren** antippen.
 
@@ -109,6 +117,12 @@ Noch nicht hochgeladene Aufnahmen gehen verloren. Vorher unter *Uploads* alles h
 ## Datenschutz
 
 Welche Daten die App verarbeitet: [PRIVACY.md](PRIVACY.md)
+
+## Änderungen
+
+Was in welcher Version neu ist: [CHANGELOG.md](CHANGELOG.md)
+
+**Update:** Neue Version einfach über die alte installieren – Aufnahmen und Einstellungen bleiben erhalten.
 
 ---
 
