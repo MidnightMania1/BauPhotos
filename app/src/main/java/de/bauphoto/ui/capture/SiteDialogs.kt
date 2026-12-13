@@ -1,5 +1,6 @@
 package de.bauphoto.ui.capture
 
+import de.bauphoto.data.MAX_SITE_RADIUS_M
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
@@ -97,6 +98,7 @@ fun NewSiteDialog(
     ui: CaptureUi.NewSite,
     onConfirm: (name: String, radiusM: Int) -> Unit,
     onLater: () -> Unit,
+    intro: String? = "Hier ist noch keine Baustelle bekannt.",
 ) {
     var name by remember(ui.mediaId) { mutableStateOf(ui.suggestedName) }
     var radius by remember(ui.mediaId) { mutableFloatStateOf(ui.radiusM.toFloat()) }
@@ -107,13 +109,13 @@ fun NewSiteDialog(
         title = { Text("Neue Baustelle anlegen") },
         text = {
             Column {
-                Text("Hier ist noch keine Baustelle bekannt.")
+                intro?.let { Text(it) }
                 OutlinedTextField(
                     value = name, onValueChange = { name = it }, singleLine = true,
                     label = { Text("Name / Ordner") },
                 )
                 Text("Radius: ${radius.roundToInt()} m")
-                Slider(value = radius, onValueChange = { radius = (it / 10).roundToInt() * 10f }, valueRange = 50f..MAX_RADIUS_M.toFloat())
+                Slider(value = radius, onValueChange = { radius = (it / 10).roundToInt() * 10f }, valueRange = 50f..MAX_SITE_RADIUS_M.toFloat())
                 if (overlaps.isNotEmpty()) {
                     Text("Überschneidet sich mit: ${overlaps.joinToString()}", color = MaterialTheme.colorScheme.tertiary)
                 }

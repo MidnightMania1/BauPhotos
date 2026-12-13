@@ -12,8 +12,8 @@ import de.bauphoto.domain.GeoPoint
 import de.bauphoto.domain.MatchResult
 import de.bauphoto.domain.SiteCandidate
 import de.bauphoto.domain.SiteMatcher
+import de.bauphoto.domain.nearbySites
 import de.bauphoto.domain.addNote
-import de.bauphoto.domain.distanceMeters
 import de.bauphoto.domain.fallbackSiteName
 import de.bauphoto.domain.mediaFileName
 import de.bauphoto.domain.userTag
@@ -32,7 +32,6 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 
 const val LOW_ACCURACY_M = 50f
-const val MAX_RADIUS_M = MAX_SITE_RADIUS_M
 const val FRESH_FIX_WINDOW_MS = 5 * 60 * 1000L
 const val NO_GPS_NEW_SITE = "Kein GPS-Standort – neue Baustelle nicht möglich. Bitte später erneut versuchen."
 
@@ -116,7 +115,7 @@ class CaptureViewModel(
         val item = media.byId(mediaId) ?: return@launch
         val point = pointFor(item) ?: run { showNoGpsChoice(item, NO_GPS_NEW_SITE); return@launch }
         val site = repo.createLocalSite(
-            name = name.trim(), center = point, radiusM = radiusM.coerceIn(1, MAX_RADIUS_M),
+            name = name, center = point, radiusM = radiusM,
             address = address.lookup(point), createdBy = userName(),
         )
         assign(media.byId(mediaId)!!, site.id, site.name)
@@ -132,7 +131,7 @@ class CaptureViewModel(
         if (point == null) { showNoGpsChoice(item, null); return }
         when (val r = SiteMatcher.match(point, repo.candidates())) {
             is MatchResult.Single -> assign(item, r.site.siteId, r.site.name)
-            is MatchResult.Multiple -> _ui.value = CaptureUi.ChooseSite(item.id, r.options.map { it.first to it.second })
+            is MatchResult.Multiple -> _ui.value = CaptureUi.ChooseSite(item.id, r.options)
             MatchResult.NoMatch -> _ui.value = newSiteUi(item.id, point)
         }
     }
@@ -147,10 +146,7 @@ class CaptureViewModel(
     }
 
     private suspend fun newSiteUi(mediaId: Long, point: GeoPoint): CaptureUi.NewSite {
-        val nearby = repo.candidates()
-            .map { it to distanceMeters(point, it.center) }
-            .filter { (s, d) -> d <= MAX_RADIUS_M + s.radiusM }
-            .sortedBy { it.second }
+        val nearby = nearbySites(point, repo.candidates(), MAX_SITE_RADIUS_M)
         val name = address.lookup(point) ?: fallbackSiteName(LocalDate.now(clock), point)
         return CaptureUi.NewSite(mediaId, name, DEFAULT_RADIUS_M, nearby)
     }

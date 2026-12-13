@@ -29,7 +29,7 @@ class AppContainer(app: Application) {
             .writeTimeout(120, TimeUnit.SECONDS)
             .build(),
     )
-    val siteRepo = SiteRepository(graph, db.siteDao(), { settings.rootFolder.first() }, app.cacheDir)
+    val siteRepo = SiteRepository(graph, db.siteDao(), { settings.rootFolder.first() })
     val uploader = Uploader(graph, db.mediaDao(), db.siteDao(), siteRepo)
     val location = LocationProvider(app)
     val address = AddressLookup(app)

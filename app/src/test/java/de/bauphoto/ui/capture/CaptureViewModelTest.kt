@@ -53,7 +53,7 @@ class CaptureViewModelTest {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         db = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), AppDatabase::class.java)
             .allowMainThreadQueries().build()
-        repo = SiteRepository(FakeGraphApi(), db.siteDao(), { RootFolder("d", "root", "B") }, tmp.root)
+        repo = SiteRepository(FakeGraphApi(), db.siteDao(), { RootFolder("d", "root", "B") })
         vm = CaptureViewModel(
             repo = repo, media = db.mediaDao(),
             address = { address }, locate = { freshFix },

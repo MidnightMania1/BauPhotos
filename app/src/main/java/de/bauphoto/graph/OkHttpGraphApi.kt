@@ -1,5 +1,6 @@
 package de.bauphoto.graph
 
+import de.bauphoto.data.SITE_INFO_FILE
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -9,6 +10,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import okhttp3.HttpUrl
@@ -18,13 +20,17 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
+import okio.buffer
+import okio.sink
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
+import java.time.Instant
 
 private val JSON_TYPE = "application/json".toMediaType()
 private const val CONFLICT = "@microsoft.graph.conflictBehavior"
 private const val MAX_TEXT_BYTES = 64L * 1024
+private const val MAX_THUMB_BYTES = 2L * 1024 * 1024
 
 class OkHttpGraphApi(
     baseUrl: String = "https://graph.microsoft.com/v1.0",
@@ -55,6 +61,7 @@ class OkHttpGraphApi(
         if (code == 401) throw GraphPermanentError("Bitte in den Einstellungen neu anmelden")
         if (code == 403) throw GraphPermanentError("Keine Schreibrechte für den Baustellen-Ordner")
         if (code == 400) throw GraphPermanentError("OneDrive hat die Anfrage abgelehnt (z.B. ungültiger Name)")
+        if (code == 409) throw GraphPermanentError("Dieser Name existiert in OneDrive bereits")
         if (!isSuccessful) throw IOException("Graph HTTP $code")
         return this
     }
@@ -66,6 +73,7 @@ class OkHttpGraphApi(
         driveId = obj("parentReference")?.str("driveId") ?: fallbackDriveId,
         id = str("id")!!,
         name = str("name") ?: "",
+        lastModified = str("lastModifiedDateTime")?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() },
     )
 
     /** GETs a collection, following `@odata.nextLink`. */
@@ -177,6 +185,60 @@ class OkHttpGraphApi(
                 else -> parseNextOffset(r.bodyJson())
             }
         }
+
+    override suspend fun writeChildText(driveId: String, folderId: String, name: String, text: String): DriveItemRef {
+        val url = childPath(driveId, folderId, name, "content").addQueryParameter(CONFLICT, "replace").build()
+        return call(authed(Request.Builder().url(url).put(text.toRequestBody(JSON_TYPE)))) { it.requireOk().bodyJson().toRef(driveId) }
+    }
+
+    override suspend fun renameItem(driveId: String, itemId: String, newName: String): DriveItemRef {
+        val body = buildJsonObject { put("name", newName) }.toString().toRequestBody(JSON_TYPE)
+        val url = items(driveId).addPathSegment(itemId).build()
+        return call(authed(Request.Builder().url(url).patch(body))) { it.requireOk().bodyJson().toRef(driveId) }
+    }
+
+    override suspend fun listFiles(driveId: String, folderId: String): List<RemoteFile> =
+        getAll(
+            items(driveId).addPathSegment(folderId).addPathSegment("children")
+                .addQueryParameter("\$top", "200").addEncodedQueryParameter("\$select", "id,name,size,file").build(),
+        )
+            .mapNotNull { o ->
+                val file = o.obj("file") ?: return@mapNotNull null
+                val name = o.str("name") ?: return@mapNotNull null
+                if (name == SITE_INFO_FILE) return@mapNotNull null
+                RemoteFile(
+                    id = o.str("id") ?: return@mapNotNull null,
+                    name = name,
+                    size = o["size"]?.jsonPrimitive?.longOrNull ?: 0,
+                    mimeType = file.str("mimeType"),
+                )
+            }
+
+    override suspend fun thumbnail(driveId: String, itemId: String): ByteArray? {
+        val url = items(driveId).addPathSegment(itemId).addPathSegments("thumbnails/0/medium/content").build()
+        return call(authed(Request.Builder().url(url))) { r ->
+            if (r.code == 404) {
+                null
+            } else {
+                val src = r.requireOk().body!!.source()
+                if (src.request(MAX_THUMB_BYTES + 1)) null else src.readByteArray()
+            }
+        }
+    }
+
+    override suspend fun download(driveId: String, itemId: String, target: File) {
+        // OkHttp follows the redirect to the pre-signed download URL and drops the token for that host.
+        val url = items(driveId).addPathSegment(itemId).addPathSegment("content").build()
+        try {
+            call(authed(Request.Builder().url(url))) { r ->
+                val src = r.requireOk().body!!.source()
+                target.sink().buffer().use { it.writeAll(src) }
+            }
+        } catch (e: Throwable) {
+            target.delete()
+            throw e
+        }
+    }
 
     private fun parseNextOffset(o: JsonObject): Long? =
         o["nextExpectedRanges"]?.jsonArray?.firstOrNull()?.jsonPrimitive?.contentOrNull

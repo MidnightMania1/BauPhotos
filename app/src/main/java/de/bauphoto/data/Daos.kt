@@ -19,6 +19,10 @@ interface SiteDao {
 
     @Query("SELECT * FROM Site WHERE id = :id") suspend fun byId(id: String): Site?
 
+    /** Marks a site as used at [time] unless it already has a newer use. */
+    @Query("UPDATE Site SET lastUsedAt = MAX(lastUsedAt, :time) WHERE id = :id")
+    suspend fun touch(id: String, time: Long)
+
     /** Removes synced sites that no longer exist remotely; never touches pending ones. */
     @Query("DELETE FROM Site WHERE pendingCreate = 0 AND id NOT IN (:ids)")
     suspend fun deleteSyncedNotIn(ids: List<String>)
