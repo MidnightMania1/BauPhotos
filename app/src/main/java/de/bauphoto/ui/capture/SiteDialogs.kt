@@ -98,6 +98,7 @@ fun NewSiteDialog(
     ui: CaptureUi.NewSite,
     onConfirm: (name: String, radiusM: Int) -> Unit,
     onLater: () -> Unit,
+    intro: String? = "Hier ist noch keine Baustelle bekannt.",
 ) {
     var name by remember(ui.mediaId) { mutableStateOf(ui.suggestedName) }
     var radius by remember(ui.mediaId) { mutableFloatStateOf(ui.radiusM.toFloat()) }
@@ -108,7 +109,7 @@ fun NewSiteDialog(
         title = { Text("Neue Baustelle anlegen") },
         text = {
             Column {
-                Text("Hier ist noch keine Baustelle bekannt.")
+                intro?.let { Text(it) }
                 OutlinedTextField(
                     value = name, onValueChange = { name = it }, singleLine = true,
                     label = { Text("Name / Ordner") },

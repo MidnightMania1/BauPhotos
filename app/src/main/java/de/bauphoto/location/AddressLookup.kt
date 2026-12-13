@@ -25,30 +25,48 @@ fun interface AddressSource {
     suspend fun lookup(p: GeoPoint): String?
 }
 
-/** Reverse geocoding via the platform Geocoder. Offline or on error: null. */
+/** A place found for a typed address; [label] is the cleaned-up address. */
+data class Place(val point: GeoPoint, val label: String?)
+
+/** Geocoding via the platform Geocoder (needs internet). Offline or on error: null. */
 class AddressLookup(private val context: Context) : AddressSource {
-    override suspend fun lookup(p: GeoPoint): String? {
+    override suspend fun lookup(p: GeoPoint): String? =
+        first(
+            { g, l -> g.getFromLocation(p.lat, p.lon, 1, l) },
+            { g -> @Suppress("DEPRECATION") g.getFromLocation(p.lat, p.lon, 1) },
+        )?.label()
+
+    /** Address text → position, e.g. "Hauptstr 5, Bochum". */
+    suspend fun find(query: String): Place? =
+        first(
+            { g, l -> g.getFromLocationName(query, 1, l) },
+            { g -> @Suppress("DEPRECATION") g.getFromLocationName(query, 1) },
+        )?.takeIf { it.hasLatitude() && it.hasLongitude() }
+            ?.let { Place(GeoPoint(it.latitude, it.longitude), it.label()) }
+
+    private fun Address.label() = formatAddress(thoroughfare, subThoroughfare, locality ?: subAdminArea)
+
+    private suspend fun first(
+        async33: (Geocoder, Geocoder.GeocodeListener) -> Unit,
+        legacy: (Geocoder) -> List<Address>?,
+    ): Address? {
         if (!Geocoder.isPresent()) return null
         val geocoder = Geocoder(context, Locale.GERMANY)
-        val address: Address? = withTimeoutOrNull(8_000) {
+        return withTimeoutOrNull(8_000) {
             try {
                 if (Build.VERSION.SDK_INT >= 33) {
                     suspendCancellableCoroutine { cont ->
-                        geocoder.getFromLocation(p.lat, p.lon, 1, object : Geocoder.GeocodeListener {
+                        async33(geocoder, object : Geocoder.GeocodeListener {
                             override fun onGeocode(list: MutableList<Address>) = cont.resume(list.firstOrNull())
                             override fun onError(errorMessage: String?) = cont.resume(null)
                         })
                     }
                 } else {
-                    withContext(Dispatchers.IO) {
-                        @Suppress("DEPRECATION")
-                        geocoder.getFromLocation(p.lat, p.lon, 1)?.firstOrNull()
-                    }
+                    withContext(Dispatchers.IO) { legacy(geocoder)?.firstOrNull() }
                 }
             } catch (_: Exception) {
                 null
             }
         }
-        return address?.let { formatAddress(it.thoroughfare, it.subThoroughfare, it.locality ?: it.subAdminArea) }
     }
 }

@@ -20,6 +20,7 @@ import de.bauphoto.graph.GraphPermanentError
 import de.bauphoto.graph.RemoteFile
 import de.bauphoto.location.AddressSource
 import de.bauphoto.location.Fix
+import de.bauphoto.location.Place
 import de.bauphoto.sync.SiteRepository
 import de.bauphoto.ui.capture.CaptureUi
 import de.bauphoto.data.MAX_SITE_RADIUS_M
@@ -44,6 +45,7 @@ import java.time.LocalDateTime
 
 const val LOCATION_OFF = "Standort ist ausgeschaltet – bitte in den Schnelleinstellungen einschalten"
 const val NO_GPS = "Kein Standort gefunden – bitte draußen erneut versuchen oder WLAN-Ortung einschalten"
+const val ADDRESS_NOT_FOUND = "Adresse nicht gefunden – bitte genauer eingeben (Straße Nr, Ort) oder Internet prüfen"
 const val OPEN_FAILED = "Öffnen braucht Internet"
 
 /** A downloaded file shown in [MediaViewer]. */
@@ -73,6 +75,7 @@ class SitesViewModel(
     private val saveSort: suspend (SiteSort) -> Unit,
     private val clock: Clock = Clock.systemDefaultZone(),
     private val locationEnabled: () -> Boolean = { true },
+    private val findAddress: suspend (String) -> Place? = { null },
 ) : ViewModel() {
     val query = MutableStateFlow("")
     val sort: StateFlow<SiteSort> = sortFlow.stateIn(viewModelScope, SharingStarted.Eagerly, SiteSort.NAME_ASC)
@@ -84,9 +87,10 @@ class SitesViewModel(
 
     fun site(id: String): Flow<Site?> = siteDao.observeAll().map { all -> all.firstOrNull { it.id == id } }
 
-    /** Dialog state for "Neue Baustelle hier" (the capture dialog is reused, mediaId is unused = 0). */
+    /** Dialog state for "Neue Baustelle" (the capture dialog is reused, mediaId is unused = 0). */
     val newSite = MutableStateFlow<CaptureUi.NewSite?>(null)
     private var newSitePoint: GeoPoint? = null
+    private var newSiteAddress: String? = null
 
     val files = MutableStateFlow<FilesState>(FilesState.Loading)
 
@@ -103,13 +107,29 @@ class SitesViewModel(
         try { return locate()?.point } finally { locating.value = false }
     }
 
+    /** True while a typed address is being looked up. */
+    val searching = MutableStateFlow(false)
+
     fun newSiteHere(): Job = viewModelScope.launch {
-        if (locating.value) return@launch // already looking – ignore repeated taps
+        if (locating.value || searching.value) return@launch // already looking – ignore repeated taps
         val point = locateShowingProgress() ?: run { if (message.value == null) message.value = NO_GPS; return@launch }
+        proposeNewSite(point, address.lookup(point))
+    }
+
+    fun newSiteAtAddress(query: String): Job = viewModelScope.launch {
+        if (locating.value || searching.value || query.isBlank()) return@launch
+        searching.value = true
+        val place = try { findAddress(query.trim()) } finally { searching.value = false }
+        if (place == null) { message.value = ADDRESS_NOT_FOUND; return@launch }
+        proposeNewSite(place.point, place.label ?: query.trim())
+    }
+
+    private suspend fun proposeNewSite(point: GeoPoint, foundAddress: String?) {
         newSitePoint = point
+        newSiteAddress = foundAddress
         newSite.value = CaptureUi.NewSite(
             mediaId = 0,
-            suggestedName = address.lookup(point) ?: fallbackSiteName(LocalDate.now(clock), point),
+            suggestedName = foundAddress ?: fallbackSiteName(LocalDate.now(clock), point),
             radiusM = DEFAULT_RADIUS_M,
             nearby = nearbySites(point, repo.candidates(), MAX_SITE_RADIUS_M),
         )
@@ -118,14 +138,13 @@ class SitesViewModel(
     fun confirmNewSite(name: String, radiusM: Int): Job = viewModelScope.launch {
         val point = newSitePoint ?: return@launch
         if (name.isBlank()) return@launch
-        repo.createLocalSite(name, point, radiusM, address.lookup(point), userName())
-        newSite.value = null
-        newSitePoint = null
+        repo.createLocalSite(name, point, radiusM, newSiteAddress, userName())
+        cancelNewSite()
         enqueueUpload() // the upload worker creates the folder and its _baustelle.json
         message.value = "Baustelle angelegt"
     }
 
-    fun cancelNewSite() { newSite.value = null; newSitePoint = null }
+    fun cancelNewSite() { newSite.value = null; newSitePoint = null; newSiteAddress = null }
 
     fun editSite(siteId: String, name: String, radiusM: Int, useCurrentLocation: Boolean): Job = viewModelScope.launch {
         val center = if (useCurrentLocation) locateShowingProgress() ?: run { if (message.value == null) message.value = NO_GPS; return@launch } else null

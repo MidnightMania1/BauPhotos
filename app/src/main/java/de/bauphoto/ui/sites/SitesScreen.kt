@@ -1,5 +1,12 @@
 package de.bauphoto.ui.sites
 
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.filled.MyLocation
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -76,6 +83,7 @@ fun sitesViewModel(): SitesViewModel {
             sortFlow = c.settings.siteSort.map { name -> SiteSort.entries.firstOrNull { it.name == name } ?: SiteSort.NAME_ASC },
             saveSort = { c.settings.setSiteSort(it.name) },
             locationEnabled = { c.location.isEnabled() },
+            findAddress = c.address::find,
         )
     }
 }
@@ -100,6 +108,8 @@ fun SitesScreen(onOpen: (String) -> Unit) {
     val sort by vm.sort.collectAsStateWithLifecycle()
     val newSite by vm.newSite.collectAsStateWithLifecycle()
     val locating by vm.locating.collectAsStateWithLifecycle()
+    val searching by vm.searching.collectAsStateWithLifecycle()
+    var choosing by remember { mutableStateOf(false) }
     val host = remember { SnackbarHostState() }
     MessageSnackbar(vm, host)
     var sortOpen by remember { mutableStateOf(false) }
@@ -109,12 +119,20 @@ fun SitesScreen(onOpen: (String) -> Unit) {
         snackbarHost = { SnackbarHost(host) },
         floatingActionButton = {
             ExtendedFloatingActionButton(
-                onClick = { vm.newSiteHere() },
+                onClick = { if (!locating && !searching) choosing = true },
                 icon = {
-                    if (locating) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    if (locating || searching) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
                     else Icon(Icons.Filled.AddLocationAlt, contentDescription = null)
                 },
-                text = { Text(if (locating) "Standort wird ermittelt …" else "Neue Baustelle hier") },
+                text = {
+                    Text(
+                        when {
+                            locating -> "Standort wird ermittelt …"
+                            searching -> "Adresse wird gesucht …"
+                            else -> "Neue Baustelle"
+                        },
+                    )
+                },
             )
         },
     ) { pad ->
@@ -161,8 +179,16 @@ fun SitesScreen(onOpen: (String) -> Unit) {
         }
     }
 
+    if (choosing) {
+        NewSiteSourceDialog(
+            onHere = { choosing = false; vm.newSiteHere() },
+            onAddress = { choosing = false; vm.newSiteAtAddress(it) },
+            onDismiss = { choosing = false },
+        )
+    }
+
     newSite?.let { ns ->
-        NewSiteDialog(ns, onConfirm = { n, r -> vm.confirmNewSite(n, r) }, onLater = vm::cancelNewSite)
+        NewSiteDialog(ns, onConfirm = { n, r -> vm.confirmNewSite(n, r) }, onLater = vm::cancelNewSite, intro = null)
     }
 }
 
@@ -179,5 +205,31 @@ private fun SiteRow(s: Site, onClick: () -> Unit) {
         },
         trailingContent = { if (s.pendingCreate) AssistChip(onClick = onClick, label = { Text("noch nicht hochgeladen") }) },
         modifier = Modifier.clickable(onClick = onClick),
+    )
+}
+
+/** Where the new site is: the phone's current position or a typed address. */
+@Composable
+private fun NewSiteSourceDialog(onHere: () -> Unit, onAddress: (String) -> Unit, onDismiss: () -> Unit) {
+    var address by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Neue Baustelle") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedButton(onClick = onHere, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Filled.MyLocation, contentDescription = null); Text("  An meinem Standort")
+                }
+                Text("oder Adresse eingeben:")
+                OutlinedTextField(
+                    value = address, onValueChange = { address = it }, singleLine = true,
+                    label = { Text("Straße Nr, Ort") },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { if (address.isNotBlank()) onAddress(address) }),
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = { onAddress(address) }, enabled = address.isNotBlank()) { Text("Adresse verwenden") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
     )
 }

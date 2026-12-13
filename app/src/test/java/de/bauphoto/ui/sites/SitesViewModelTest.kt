@@ -9,6 +9,7 @@ import de.bauphoto.data.testSite
 import de.bauphoto.domain.GeoPoint
 import de.bauphoto.graph.RemoteFile
 import de.bauphoto.location.Fix
+import de.bauphoto.location.Place
 import de.bauphoto.sync.SiteRepository
 import de.bauphoto.testutil.FakeGraphApi
 import kotlinx.coroutines.Dispatchers
@@ -45,6 +46,8 @@ class SitesViewModelTest {
     private lateinit var vm: SitesViewModel
     private var fix: Fix? = null
     private var address: String? = null
+    private var place: Place? = null
+    private var lookups = 0
     private var enqueued = 0
     private val sort = MutableStateFlow(SiteSort.NAME_ASC)
     private lateinit var mediaDir: File
@@ -60,7 +63,8 @@ class SitesViewModelTest {
         vm = SitesViewModel(
             repo = SiteRepository(graph, db.siteDao(), { RootFolder("d", "root", "B") }),
             siteDao = db.siteDao(), media = db.mediaDao(), mediaDir = mediaDir, viewDir = viewDir,
-            locate = { fix }, address = { address }, userName = { "Florian" },
+            locate = { fix }, address = { lookups++; address }, userName = { "Florian" },
+            findAddress = { q -> place?.takeIf { q == "Hauptstr 5, Bochum" } },
             enqueueUpload = { enqueued++ }, enqueueSync = {},
             sortFlow = sort, saveSort = { sort.value = it },
             clock = Clock.fixed(Instant.parse("2026-12-12T09:30:00Z"), ZoneId.of("Europe/Berlin")),
@@ -199,5 +203,32 @@ class SitesViewModelTest {
         repeat(2) { vm.thumbnail(site, photo); vm.thumbnail(site, video) }
         assertEquals(listOf<Byte>(1, 2, 3), vm.thumbnail(site, photo)!!.toList())
         assertEquals(2, graph.thumbnailCalls)
+    }
+
+    @Test fun newSiteAtAddress_found_proposesAndCreatesSiteThere() = runTest {
+        place = Place(GeoPoint(51.48, 7.21), "Hauptstraße 5, Bochum")
+        vm.newSiteAtAddress("  Hauptstr 5, Bochum ").join()
+        assertEquals("Hauptstraße 5, Bochum", vm.newSite.value!!.suggestedName)
+        assertEquals(false, vm.searching.value)
+        vm.confirmNewSite("Hauptstraße 5, Bochum", 150).join()
+        val site = db.siteDao().all().single()
+        assertEquals(51.48, site.lat, 0.0)
+        assertEquals("Hauptstraße 5, Bochum", site.address)
+        assertEquals(0, lookups) // no reverse geocoding needed for a typed address
+    }
+
+    @Test fun newSiteAtAddress_notFound_showsMessage() = runTest {
+        vm.newSiteAtAddress("Nirgendwo 1").join()
+        assertNull(vm.newSite.value)
+        assertEquals(ADDRESS_NOT_FOUND, vm.message.value)
+    }
+
+    @Test fun newSiteHere_looksUpAddressOnlyOnce() = runTest {
+        fix = Fix(GeoPoint(48.1, 11.5), 6f)
+        address = "Weg 3, Ulm"
+        vm.newSiteHere().join()
+        vm.confirmNewSite("Weg 3, Ulm", 200).join()
+        assertEquals("Weg 3, Ulm", db.siteDao().all().single().address)
+        assertEquals(1, lookups)
     }
 }
