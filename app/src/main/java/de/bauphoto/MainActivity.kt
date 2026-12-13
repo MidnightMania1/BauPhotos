@@ -40,7 +40,7 @@ private data class Tab(val route: String, val label: String, val icon: @Composab
 private val tabs = listOf(
     Tab("capture", "Aufnahme") { rememberVectorPainter(Icons.Filled.CameraAlt) },
     Tab("queue", "Uploads") { rememberVectorPainter(Icons.Filled.CloudUpload) },
-    Tab("sites", "Baustellen") { painterResource(R.drawable.ic_tab_roadworks) },
+    Tab("sites", "Baustellen") { painterResource(R.drawable.ic_tab_cone) },
     Tab("settings", "Einstellungen") { rememberVectorPainter(Icons.Filled.Settings) },
 )
 
