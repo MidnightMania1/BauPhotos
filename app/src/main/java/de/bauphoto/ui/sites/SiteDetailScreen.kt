@@ -1,7 +1,5 @@
 package de.bauphoto.ui.sites
 
-import android.content.ActivityNotFoundException
-import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -58,14 +56,11 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.bauphoto.data.Site
 import de.bauphoto.graph.RemoteFile
 import de.bauphoto.data.MAX_SITE_RADIUS_M
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
@@ -81,14 +76,7 @@ fun SiteDetailScreen(siteId: String, onBack: () -> Unit) {
     var editing by remember { mutableStateOf(false) }
     LaunchedEffect(siteId, site?.folderItemId) { vm.loadFiles(siteId) }
     val opening by vm.opening.collectAsStateWithLifecycle()
-    LaunchedEffect(vm) {
-        vm.toOpen.filterNotNull().collect { o ->
-            vm.toOpen.value = null
-            val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", o.file)
-            val view = Intent(Intent.ACTION_VIEW).setDataAndType(uri, o.mimeType).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            try { ctx.startActivity(view) } catch (_: ActivityNotFoundException) { vm.message.value = "Keine App zum Anzeigen gefunden" }
-        }
-    }
+    val shown by vm.toOpen.collectAsStateWithLifecycle()
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(50)) { uris ->
         if (uris.isNotEmpty()) {
@@ -136,6 +124,8 @@ fun SiteDetailScreen(siteId: String, onBack: () -> Unit) {
             }
         }
     }
+
+    shown?.let { MediaViewer(it, onClose = { vm.toOpen.value = null }) }
 
     if (editing) {
         EditSiteDialog(s, onDismiss = { editing = false }) { name, radius, here ->

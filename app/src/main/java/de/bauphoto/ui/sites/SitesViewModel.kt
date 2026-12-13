@@ -46,7 +46,7 @@ const val LOCATION_OFF = "Standort ist ausgeschaltet – bitte in den Schnellein
 const val NO_GPS = "Kein Standort gefunden – bitte draußen erneut versuchen oder WLAN-Ortung einschalten"
 const val OPEN_FAILED = "Öffnen braucht Internet"
 
-/** A downloaded file the screen hands to the phone's viewer. */
+/** A downloaded file shown in [MediaViewer]. */
 data class Opened(val file: File, val mimeType: String)
 
 private const val THUMB_CACHE_BYTES = 8 * 1024 * 1024
@@ -164,7 +164,7 @@ class SitesViewModel(
 
     /** File id currently downloading for viewing (spinner on its tile). */
     val opening = MutableStateFlow<String?>(null)
-    /** Set when a download finished; the screen opens it and clears this. */
+    /** Set when a download finished; the viewer shows it until closed (set back to null). */
     val toOpen = MutableStateFlow<Opened?>(null)
 
     fun openFile(site: Site, file: RemoteFile): Job = viewModelScope.launch {
