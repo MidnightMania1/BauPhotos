@@ -11,6 +11,7 @@ import androidx.compose.material.icons.Icons
 import androidx.lifecycle.Observer
 import androidx.lifecycle.LiveData
 import androidx.camera.core.CameraState
+import androidx.camera.core.ZoomState
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -148,10 +149,17 @@ fun CaptureScreen() {
         controller.bindToLifecycle(lifecycleOwner)
         val stateObserver = Observer<CameraState> { cameraOpen = it.type == CameraState.Type.OPEN }
         var stateLive: LiveData<CameraState>? = null
-        controller.initializationFuture.addListener({
-            stateLive = controller.cameraInfo?.cameraState?.also { it.observeForever(stateObserver) }
-        }, executor)
+        // zoomState first emits once a camera is bound – only then is cameraInfo (and its open/closed state) available.
+        val boundObserver = Observer<ZoomState> {
+            val live = controller.cameraInfo?.cameraState
+            if (live != null && live !== stateLive) {
+                stateLive?.removeObserver(stateObserver)
+                stateLive = live.also { l -> l.observeForever(stateObserver) }
+            }
+        }
+        controller.zoomState.observeForever(boundObserver)
         onDispose {
+            controller.zoomState.removeObserver(boundObserver)
             stateLive?.removeObserver(stateObserver)
             controller.unbind()
         }
