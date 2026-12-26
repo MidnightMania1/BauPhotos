@@ -1,7 +1,5 @@
 package de.bauphoto.ui.capture
 
-import kotlin.math.ln
-import kotlin.math.abs
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
@@ -12,7 +10,6 @@ import androidx.compose.material.icons.filled.FlashAuto
 import androidx.compose.material.icons.Icons
 import androidx.lifecycle.Observer
 import androidx.lifecycle.LiveData
-import androidx.camera.core.ZoomState
 import androidx.camera.core.CameraState
 import android.Manifest
 import android.content.Context
@@ -147,18 +144,14 @@ fun CaptureScreen() {
     val executor = remember { ContextCompat.getMainExecutor(ctx) }
     // cameraOpen: flash/torch can only be set on an open camera, and the torch is lost whenever the camera reopens.
     var cameraOpen by remember { mutableStateOf(false) }
-    var zoom by remember { mutableStateOf<ZoomState?>(null) }
     DisposableEffect(lifecycleOwner) {
         controller.bindToLifecycle(lifecycleOwner)
-        val zoomObserver = Observer<ZoomState> { zoom = it }
-        controller.zoomState.observeForever(zoomObserver)
         val stateObserver = Observer<CameraState> { cameraOpen = it.type == CameraState.Type.OPEN }
         var stateLive: LiveData<CameraState>? = null
         controller.initializationFuture.addListener({
             stateLive = controller.cameraInfo?.cameraState?.also { it.observeForever(stateObserver) }
         }, executor)
         onDispose {
-            controller.zoomState.removeObserver(zoomObserver)
             stateLive?.removeObserver(stateObserver)
             controller.unbind()
         }
@@ -260,7 +253,6 @@ fun CaptureScreen() {
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Color(0x66000000)).padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            zoom?.let { z -> ZoomButtons(z) { controller.setZoomRatio(it) } }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(selected = !videoMode, onClick = { if (recording == null) videoMode = false }, label = { Text("Foto") })
                 FilterChip(selected = videoMode, onClick = { if (recording == null) videoMode = true }, label = { Text("Video") })
@@ -277,33 +269,6 @@ fun CaptureScreen() {
     }
 
     AssignmentUi(vm)
-}
-
-/** Zoom stops as round buttons; the one nearest the current zoom is highlighted and shows the exact value. */
-@Composable
-private fun ZoomButtons(z: ZoomState, onZoom: (Float) -> Unit) {
-    val stops = zoomStops(z.minZoomRatio, z.maxZoomRatio)
-    if (stops.size < 2) return
-    val active = stops.minBy { abs(ln(it / z.zoomRatio)) }
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(bottom = 10.dp)) {
-        stops.forEach { stop ->
-            val on = stop == active
-            Surface(
-                onClick = { onZoom(stop) },
-                shape = CircleShape,
-                color = if (on) Color(0xCC000000) else Color(0x66000000),
-                modifier = Modifier.size(44.dp),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text(
-                        formatZoom(if (on) z.zoomRatio else stop),
-                        color = if (on) Color(0xFFFFD54F) else Color.White,
-                        style = MaterialTheme.typography.labelMedium,
-                    )
-                }
-            }
-        }
-    }
 }
 
 @Composable

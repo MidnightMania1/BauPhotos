@@ -22,19 +22,6 @@ class CameraControlsTest {
         assertEquals(FlashSetting.ON, FlashSetting.ON.effective(videoMode = false))
     }
 
-    @Test fun zoomStops_onlyWhatTheCameraCan() {
-        assertEquals(listOf(1f, 2f, 5f), zoomStops(1f, 8f))
-        assertEquals(listOf(0.5f, 1f, 2f, 5f), zoomStops(0.5f, 10f))
-        assertEquals(listOf(0.6f, 1f, 2f, 5f), zoomStops(0.6f, 10f)) // wide camera that only reaches 0.6×
-        assertEquals(listOf(1f, 2f), zoomStops(1f, 2f))
-    }
-
-    @Test fun formatZoom_germanComma() {
-        assertEquals("0,5×", formatZoom(0.5f))
-        assertEquals("1×", formatZoom(1f))
-        assertEquals("2,4×", formatZoom(2.43f))
-    }
-
     @Test fun formatDuration_minutesAndHours() {
         assertEquals("00:00", formatDuration(0))
         assertEquals("00:42", formatDuration(42_000))

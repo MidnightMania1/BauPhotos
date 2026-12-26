@@ -1,7 +1,6 @@
 package de.bauphoto.ui.capture
 
 import java.util.Locale
-import kotlin.math.roundToInt
 
 /** Flash button state; TORCH = continuous light (shafts, videos). */
 enum class FlashSetting(val label: String) {
@@ -17,18 +16,6 @@ enum class FlashSetting(val label: String) {
 
     /** What actually applies: in video mode AUTO/ON behave like OFF. */
     fun effective(videoMode: Boolean): FlashSetting = if (videoMode && (this == AUTO || this == ON)) OFF else this
-}
-
-/** Zoom buttons the camera supports; the lowest stop is the wide camera's own minimum (e.g. 0,6×) if it has one. */
-fun zoomStops(min: Float, max: Float): List<Float> {
-    val wide = if (min <= 0.6f) listOf(min) else emptyList()
-    return wide + listOf(1f, 2f, 5f).filter { it in min..max }
-}
-
-/** "0,5×", "1×", "2,4×". */
-fun formatZoom(r: Float): String {
-    val tenths = (r * 10).roundToInt()
-    return (if (tenths % 10 == 0) "${tenths / 10}" else "${tenths / 10},${tenths % 10}") + "×"
 }
 
 /** "00:42", "1:02:05". */
