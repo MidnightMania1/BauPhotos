@@ -1,5 +1,11 @@
 # Änderungen
 
+## Noch nicht veröffentlicht
+
+**Neu**
+- **Blitz** in der Kamera: Aus, Automatisch, An und Dauerlicht (Taschenlampe). Die Einstellung bleibt gespeichert.
+- Bei Videoaufnahmen läuft die Aufnahmezeit mit.
+
 ## 1.1 – Dezember 2026
 
 **Neu**
