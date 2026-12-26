@@ -1,5 +1,17 @@
 package de.bauphoto.ui.capture
 
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.filled.FlashlightOn
+import androidx.compose.material.icons.filled.FlashOn
+import androidx.compose.material.icons.filled.FlashOff
+import androidx.compose.material.icons.filled.FlashAuto
+import androidx.compose.material.icons.Icons
+import androidx.lifecycle.Observer
+import androidx.lifecycle.LiveData
+import androidx.camera.core.CameraState
+import androidx.camera.core.ZoomState
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -130,15 +142,46 @@ fun CaptureScreen() {
     val controller = remember {
         LifecycleCameraController(ctx).apply { setEnabledUseCases(CameraController.IMAGE_CAPTURE or CameraController.VIDEO_CAPTURE) }
     }
+    val executor = remember { ContextCompat.getMainExecutor(ctx) }
+    // cameraOpen: flash/torch can only be set on an open camera, and the torch is lost whenever the camera reopens.
+    var cameraOpen by remember { mutableStateOf(false) }
     DisposableEffect(lifecycleOwner) {
         controller.bindToLifecycle(lifecycleOwner)
-        onDispose { controller.unbind() }
+        val stateObserver = Observer<CameraState> { cameraOpen = it.type == CameraState.Type.OPEN }
+        var stateLive: LiveData<CameraState>? = null
+        // zoomState first emits once a camera is bound – only then is cameraInfo (and its open/closed state) available.
+        val boundObserver = Observer<ZoomState> {
+            val live = controller.cameraInfo?.cameraState
+            if (live != null && live !== stateLive) {
+                stateLive?.removeObserver(stateObserver)
+                stateLive = live.also { l -> l.observeForever(stateObserver) }
+            }
+        }
+        controller.zoomState.observeForever(boundObserver)
+        onDispose {
+            controller.zoomState.removeObserver(boundObserver)
+            stateLive?.removeObserver(stateObserver)
+            controller.unbind()
+        }
     }
 
     var videoMode by remember { mutableStateOf(false) }
     var recording by remember { mutableStateOf<Recording?>(null) }
+    var recordedMs by remember { mutableLongStateOf(0L) }
     var message by remember { mutableStateOf<String?>(null) }
-    val executor = remember { ContextCompat.getMainExecutor(ctx) }
+    val flashName by c.settings.flashMode.collectAsStateWithLifecycle(initialValue = null)
+    val flash = FlashSetting.entries.firstOrNull { it.name == flashName } ?: FlashSetting.OFF
+    val hasFlash = cameraOpen && controller.cameraInfo?.hasFlashUnit() == true
+    LaunchedEffect(flash, videoMode, cameraOpen) {
+        if (!cameraOpen) return@LaunchedEffect
+        val eff = flash.effective(videoMode)
+        controller.imageCaptureFlashMode = when (eff) {
+            FlashSetting.AUTO -> ImageCapture.FLASH_MODE_AUTO
+            FlashSetting.ON -> ImageCapture.FLASH_MODE_ON
+            else -> ImageCapture.FLASH_MODE_OFF
+        }
+        controller.enableTorch(eff == FlashSetting.TORCH)
+    }
 
     fun newFile(ext: String) = File(c.mediaDir, "${System.currentTimeMillis()}.$ext")
     // Locate as soon as the shutter is pressed (fix matches the capture spot). Runs in the ViewModel scope so a
@@ -166,7 +209,9 @@ fun CaptureScreen() {
         val audio = if (ctx.granted(Manifest.permission.RECORD_AUDIO)) AudioConfig.create(true) else AudioConfig.AUDIO_DISABLED
         @Suppress("MissingPermission")
         recording = controller.startRecording(FileOutputOptions.Builder(file).build(), audio, executor) { event ->
+            if (event is VideoRecordEvent.Status) recordedMs = event.recordingStats.recordedDurationNanos / 1_000_000
             if (event is VideoRecordEvent.Finalize) {
+                recordedMs = 0
                 if (event.hasError() && !file.exists()) {
                     message = "Video fehlgeschlagen"
                 } else {
@@ -184,7 +229,27 @@ fun CaptureScreen() {
     Box(Modifier.fillMaxSize()) {
         AndroidView(factory = { PreviewView(it).apply { this.controller = controller } }, modifier = Modifier.fillMaxSize())
 
+        if (hasFlash) {
+            IconButton(
+                onClick = {
+                    val n = flash.next(videoMode)
+                    scope.launch { c.settings.setFlashMode(n.name) }
+                    message = n.label
+                },
+                modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
+            ) {
+                val icon = when (flash.effective(videoMode)) {
+                    FlashSetting.OFF -> Icons.Filled.FlashOff
+                    FlashSetting.AUTO -> Icons.Filled.FlashAuto
+                    FlashSetting.ON -> Icons.Filled.FlashOn
+                    FlashSetting.TORCH -> Icons.Filled.FlashlightOn
+                }
+                Icon(icon, contentDescription = flash.effective(videoMode).label, tint = Color.White)
+            }
+        }
+
         Column(Modifier.align(Alignment.TopCenter).padding(top = 56.dp, start = 16.dp, end = 16.dp)) {
+            if (recording != null) Banner("● ${formatDuration(recordedMs)}", container = Color(0xFFC62828), content = Color.White)
             (ui as? CaptureUi.Assigned)?.let { a ->
                 Banner("Gespeichert in: ${a.siteName}")
                 if (a.lowAccuracy) Banner("GPS ungenau (> 50 m) – Zuordnung bitte prüfen")
@@ -215,8 +280,12 @@ fun CaptureScreen() {
 }
 
 @Composable
-private fun Banner(text: String) {
-    Surface(color = MaterialTheme.colorScheme.inverseSurface, shape = MaterialTheme.shapes.small, modifier = Modifier.padding(bottom = 6.dp)) {
-        Text(text, color = MaterialTheme.colorScheme.inverseOnSurface, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+private fun Banner(
+    text: String,
+    container: Color = MaterialTheme.colorScheme.inverseSurface,
+    content: Color = MaterialTheme.colorScheme.inverseOnSurface,
+) {
+    Surface(color = container, shape = MaterialTheme.shapes.small, modifier = Modifier.padding(bottom = 6.dp)) {
+        Text(text, color = content, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
     }
 }

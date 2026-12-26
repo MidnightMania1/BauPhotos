@@ -55,6 +55,11 @@
 **Aufnahme** – oben zwischen *Foto* und *Video* wählen, dann auf den Auslöser tippen (bei Video nochmal zum Stoppen).
 Danach erscheint kurz, in welchem Ordner die Aufnahme gelandet ist.
 
+- **Blitz** (Knopf oben rechts): *Aus → Automatisch → An → Dauerlicht* – Dauerlicht leuchtet wie eine Taschenlampe,
+  z.B. für Schächte. Bei Video gibt es nur *Aus* und *Dauerlicht*. Die Einstellung bleibt gespeichert.
+- **Zoomen:** mit zwei Fingern auf dem Bild. **Scharfstellen:** auf die gewünschte Stelle tippen.
+- Bei **Video** läuft oben die Aufnahmezeit mit (z.B. „● 00:42“).
+
 Je nach Situation fragt die App nach:
 
 | Dialog | Bedeutung |
